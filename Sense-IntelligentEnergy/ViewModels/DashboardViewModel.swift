@@ -2,12 +2,12 @@
 //  DashboardViewModel.swift
 //  Sense-IntelligentEnergy
 //
-//  ViewModel for the Dashboard/Home tab
-//  Manages savings, usage, recommendations, and quick access appliances
+//  Updated: Fixed Mock Data (No Randomness) & Notification Logic
 //
 
 import Foundation
 import Combine
+import SwiftUI
 
 class DashboardViewModel: ObservableObject {
     // MARK: - Published Properties
@@ -15,124 +15,148 @@ class DashboardViewModel: ObservableObject {
     @Published var totalSavings: Double = 0.0
     @Published var currentUsage: Double = 0.0
     @Published var isPeakTariff: Bool = false
-    @Published var recommendation: Recommendation?
+    
+    // UI State
+    @Published var activeRecommendation: Recommendation?
+    
+    // MISSING PROPERTY WAS LIKELY HERE:
+    @Published var pendingRecommendations: [Recommendation] = []
+    
+    @Published var showNotificationSheet: Bool = false
+    @Published var hasUnreadNotifications: Bool = false
+    
+    // Graph Data
     @Published var usageData: [UsageData] = []
     
-    // MARK: - Dependencies
-    
-    /// Reference to AppliancesViewModel for shared appliance state
+    // Dependencies
     private var appliancesViewModel: AppliancesViewModel?
     
-    // MARK: - Computed Properties
-    
-    /// Quick access to appliances from the shared AppliancesViewModel
-    var quickAccessAppliances: [Appliance] {
-        return appliancesViewModel?.appliances ?? []
-    }
-    
-    /// Formatted usage string with one decimal precision
+    // Computed Properties
     var formattedUsage: String {
         return String(format: "%.1f kW", currentUsage)
     }
     
-    /// Formatted savings string
     var formattedSavings: String {
         return "₹\(Int(totalSavings))"
     }
     
-    // MARK: - Initialization
-    
-    init(appliancesViewModel: AppliancesViewModel? = nil) {
-        self.appliancesViewModel = appliancesViewModel
-        loadMockData()
+    var quickAccessAppliances: [Appliance] {
+        return appliancesViewModel?.appliances.prefix(4).map { $0 } ?? []
     }
     
-    /// Sets the appliances view model for state synchronization
-    /// - Parameter viewModel: The AppliancesViewModel to sync with
+    // Initialization
+    init(appliancesViewModel: AppliancesViewModel? = nil) {
+        self.appliancesViewModel = appliancesViewModel
+        loadFixedMockData()
+    }
+    
     func setAppliancesViewModel(_ viewModel: AppliancesViewModel) {
         self.appliancesViewModel = viewModel
     }
     
-    // MARK: - Public Methods
+    // MARK: - Actions
     
-    /// Accepts a recommendation, updates appliance schedule, and dismisses the card
-    /// - Parameter recommendation: The recommendation to accept
     func acceptRecommendation(_ recommendation: Recommendation) {
-        // Trigger haptic feedback
         HapticManager.shared.impact(style: .medium)
+        applyApplianceChange(recommendation)
         
-        // Update the appliance schedule in the shared AppliancesViewModel
-        guard let appliancesViewModel = appliancesViewModel else {
-            self.recommendation = nil
-            return
+        // Remove from active view
+        withAnimation {
+            self.activeRecommendation = nil
         }
+    }
+    
+    // Called when user taps "Later" on the Dashboard
+    func remindLater(_ recommendation: Recommendation) {
+        HapticManager.shared.impact(style: .light)
+        withAnimation {
+            // 1. Remove from Dashboard Card
+            self.activeRecommendation = nil
+            
+            // 2. Add to Pending List (This is what the Sheet reads)
+            if !pendingRecommendations.contains(where: { $0.id == recommendation.id }) {
+                pendingRecommendations.append(recommendation)
+            }
+            
+            // 3. Trigger Red Dot
+            self.hasUnreadNotifications = true
+        }
+    }
+    
+    func openNotificationSheet() {
+        showNotificationSheet = true
+        hasUnreadNotifications = false
+    }
+    
+    // Called when user accepts from the Sheet
+    func acceptFromSheet(_ recommendation: Recommendation) {
+        applyApplianceChange(recommendation)
+        
+        // Remove from list
+        if let index = pendingRecommendations.firstIndex(of: recommendation) {
+            pendingRecommendations.remove(at: index)
+        }
+    }
+    
+    // Helper to apply the logic
+    private func applyApplianceChange(_ recommendation: Recommendation) {
+        guard let appliancesViewModel = appliancesViewModel else { return }
         
         if let index = appliancesViewModel.appliances.firstIndex(where: { $0.name == recommendation.applianceName }) {
             var updatedAppliance = appliancesViewModel.appliances[index]
             
-            // Update the schedule based on appliance type
+            // Apply schedule logic
             switch updatedAppliance.details {
-            case .ac(let temperature, _):
-                updatedAppliance.details = .ac(temperature: temperature, schedule: recommendation.suggestedTime)
+            case .ac(let temp, _):
+                updatedAppliance.details = .ac(temperature: temp, schedule: recommendation.suggestedTime)
             case .washingMachine(_):
                 updatedAppliance.details = .washingMachine(schedule: recommendation.suggestedTime)
-            case .geyser(let timerMinutes):
-                updatedAppliance.details = .geyser(timerMinutes: timerMinutes)
+            case .geyser(let timer):
+                updatedAppliance.details = .geyser(timerMinutes: timer)
             }
-            
             appliancesViewModel.appliances[index] = updatedAppliance
         }
-        
-        // Dismiss the recommendation card
-        self.recommendation = nil
     }
     
-    /// Dismisses the recommendation without making changes
-    /// - Parameter recommendation: The recommendation to dismiss
-    func remindLater(_ recommendation: Recommendation) {
-        // Simply dismiss the card without any changes
-        self.recommendation = nil
-    }
-    
-    /// Toggles an appliance's on/off state with haptic feedback
-    /// - Parameter appliance: The appliance to toggle
     func toggleAppliance(_ appliance: Appliance) {
-        // Trigger haptic feedback
         HapticManager.shared.impact(style: .medium)
-        
-        // Toggle the appliance in the shared AppliancesViewModel
-        guard let appliancesViewModel = appliancesViewModel else { return }
-        
-        if let index = appliancesViewModel.appliances.firstIndex(where: { $0.id == appliance.id }) {
-            appliancesViewModel.appliances[index].isOn.toggle()
+        if let index = appliancesViewModel?.appliances.firstIndex(where: { $0.id == appliance.id }) {
+            appliancesViewModel?.appliances[index].isOn.toggle()
         }
     }
     
-    // MARK: - Private Methods
+    // MARK: - Data Loading
     
-    /// Loads mock data for the dashboard
-    private func loadMockData() {
-        // Set mock values
-        totalSavings = 114.0
-        currentUsage = 2.8
-        isPeakTariff = true
+    private func loadFixedMockData() {
+        self.currentUsage = 2.5
+        self.totalSavings = 114.0
+        self.isPeakTariff = true
         
-        // Create mock recommendation
-        recommendation = Recommendation(
+        // Mock Recommendation
+        self.activeRecommendation = Recommendation(
             applianceName: "Washing Machine",
             suggestedTime: "11:00 PM",
             savingsAmount: 22.0,
-            reason: "Off-peak tariff"
+            reason: "Shift for off-peak rates"
         )
         
-        // Create mock usage data for chart
-        usageData = [
-            UsageData(timeLabel: "Morning", usage: 0.8, budget: 1.0),
-            UsageData(timeLabel: "Afternoon", usage: 1.2, budget: 1.0),
-            UsageData(timeLabel: "Evening", usage: 2.8, budget: 1.0)
+        // Fixed Hourly Data
+        let fixedPattern: [Double] = [
+            0.3, 0.3, 0.3, 0.3, 0.4, 0.6, // 12 AM - 5 AM
+            1.8, 2.5, 2.2, 1.5, 1.2, 1.1, // 6 AM - 11 AM
+            1.0, 1.1, 1.3, 1.4, 1.6, 2.2, // 12 PM - 5 PM
+            2.8, 3.2, 3.1, 2.9, 1.5, 0.8  // 6 PM - 11 PM
         ]
         
-        // Note: quickAccessAppliances are now sourced from AppliancesViewModel
-        // and accessed via the computed property
+        var newData: [UsageData] = []
+        let calendar = Calendar.current
+        let startOfDay = calendar.startOfDay(for: Date())
+        
+        for (hour, usage) in fixedPattern.enumerated() {
+            if let date = calendar.date(byAdding: .hour, value: hour, to: startOfDay) {
+                newData.append(UsageData(hour: date, usage: usage))
+            }
+        }
+        self.usageData = newData
     }
 }

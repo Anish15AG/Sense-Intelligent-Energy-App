@@ -7,7 +7,7 @@
 
 import Foundation
 
-struct Recommendation: Identifiable {
+struct Recommendation: Identifiable, Equatable {
     let id: UUID
     let applianceName: String
     let suggestedTime: String

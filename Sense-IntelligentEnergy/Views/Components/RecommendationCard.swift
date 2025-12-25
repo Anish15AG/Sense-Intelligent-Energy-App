@@ -2,9 +2,10 @@
 //  RecommendationCard.swift
 //  Sense-IntelligentEnergy
 //
-//  Reusable component for displaying DTOE recommendations
+//  Created by Anish  on 24/12/25.
 //
 
+import Foundation
 import SwiftUI
 
 struct RecommendationCard: View {
@@ -13,100 +14,69 @@ struct RecommendationCard: View {
     let onRemindLater: () -> Void
     
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 16) {
             // Header
             HStack {
-                Image(systemName: "lightbulb.fill")
-                    .foregroundColor(.yellow)
-                Text("Smart Recommendation")
+                Image(systemName: "sparkles")
+                    .symbolRenderingMode(.multicolor)
+                    .font(.title3)
+                
+                Text("Recommendation")
                     .font(.headline)
-                    .foregroundColor(.primary)
+                
                 Spacer()
+                
+                Text("Save ₹\(Int(recommendation.savingsAmount))")
+                    .font(.subheadline)
+                    .fontWeight(.bold)
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(Color.green.gradient) // Gradient Badge
+                    .clipShape(Capsule())
             }
             
-            // Appliance and time
-            VStack(alignment: .leading, spacing: 4) {
+            // Content
+            VStack(alignment: .leading, spacing: 6) {
                 Text(recommendation.applianceName)
                     .font(.title3)
                     .fontWeight(.semibold)
                 
-                HStack {
-                    Image(systemName: "clock")
-                        .font(.caption)
-                    Text("Suggested time: \(recommendation.suggestedTime)")
-                        .font(.body)
-                }
-                .foregroundColor(.secondary)
+                Text("Shift to **\(recommendation.suggestedTime)** for off-peak rates.")
+                    .font(.body)
+                    .foregroundStyle(.secondary)
             }
             
-            // Savings amount
-            HStack {
-                Image(systemName: "indianrupeesign.circle.fill")
-                    .foregroundColor(Color("Savings"))
-                Text("Save ₹\(String(format: "%.0f", recommendation.savingsAmount))")
-                    .font(.headline)
-                    .foregroundColor(Color("Savings"))
-            }
-            .padding(.vertical, 4)
-            
-            // Reason
-            Text(recommendation.reason)
-                .font(.caption)
-                .foregroundColor(.secondary)
-            
-            // Action buttons
+            // Actions
             HStack(spacing: 12) {
-                Button(action: {
-                    HapticManager.shared.impact()
-                    onAccept()
-                }) {
-                    Text("Accept")
-                        .font(.headline)
-                        .foregroundColor(.white)
+                Button(action: onRemindLater) {
+                    Text("Later")
+                        .fontWeight(.medium)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                        .background(Color("Primary"))
+                        .padding(.vertical, 10)
+                        .background(Color(.systemGray5))
+                        .foregroundStyle(.primary)
                         .cornerRadius(10)
                 }
                 
-                Button(action: onRemindLater) {
-                    Text("Remind Later")
-                        .font(.headline)
-                        .foregroundColor(Color("Primary"))
+                Button(action: onAccept) {
+                    Text("Accept Offer")
+                        .fontWeight(.semibold)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                        .background(Color.gray.opacity(0.2))
+                        .padding(.vertical, 10)
+                        .background(Color.blue)
+                        .foregroundStyle(.white)
                         .cornerRadius(10)
                 }
             }
         }
-        .padding(16)
-        .background(
+        .padding()
+        .background(Color(UIColor.secondarySystemGroupedBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .shadow(color: .black.opacity(0.05), radius: 8, y: 4)
+        .overlay(
             RoundedRectangle(cornerRadius: 16)
-                .fill(Color(UIColor.secondarySystemBackground))
-                .shadow(color: Color.black.opacity(0.1), radius: 8, x: 0, y: 2)
+                .stroke(Color.blue.opacity(0.1), lineWidth: 1)
         )
-        .padding(.horizontal, 16)
-        .transition(.move(edge: .trailing).combined(with: .opacity))
-    }
-}
-
-// Preview
-struct RecommendationCard_Previews: PreviewProvider {
-    static var previews: some View {
-        VStack {
-            RecommendationCard(
-                recommendation: Recommendation(
-                    applianceName: "Washing Machine",
-                    suggestedTime: "11:00 PM",
-                    savingsAmount: 22.0,
-                    reason: "Off-peak tariff"
-                ),
-                onAccept: {},
-                onRemindLater: {}
-            )
-            Spacer()
-        }
-        .background(Color(UIColor.systemBackground))
     }
 }

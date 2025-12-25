@@ -9,7 +9,12 @@ import Foundation
 
 struct UsageData: Identifiable {
     let id = UUID()
-    let timeLabel: String
-    let usage: Double
-    let budget: Double
+    let hour: Date
+    let usage: Double //kW
+    
+    var timeLabel: String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "h a"
+        return formatter.string(from: hour)
+    }
 }
