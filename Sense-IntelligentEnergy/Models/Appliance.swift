@@ -7,20 +7,25 @@
 
 import Foundation
 
-enum ApplianceType: String, CaseIterable {
+enum ApplianceType: String, CaseIterable, Codable {
     case airConditioner = "AC"
-    case washingMachine = "WM"
+    case washingMachine = "Washing Machine"
     case waterGeyser = "Geyser"
+    case refrigerator = "Refrigerator"
+    case smartTV = "Smart TV"
+    case smartLights = "Lights"
     
     var icon: String {
         switch self {
-        case .airConditioner: return "air.conditioner.horizontal"
-        case .washingMachine: return "washer"
+        case .airConditioner: return "air.conditioner.horizontal.fill"
+        case .washingMachine: return "washer.fill"
         case .waterGeyser: return "drop.fill"
+        case .refrigerator: return "refrigerator.fill"
+        case .smartTV: return "tv.fill"
+        case .smartLights: return "lightbulb.fill"
         }
     }
 }
-
 enum ApplianceDetails {
     case ac(temperature: Int, schedule: String)
     case washingMachine(schedule: String)
@@ -42,3 +47,4 @@ struct Appliance: Identifiable {
         self.details = details
     }
 }
+
