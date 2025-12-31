@@ -2,7 +2,7 @@
 //  ProfileView.swift
 //  Sense-IntelligentEnergy
 //
-//  Profile tab view displaying user preferences, tariff selection, and settings
+//  Refined: Native Sign Out Alert & Removed Redundant Features
 //
 
 import SwiftUI
@@ -10,179 +10,152 @@ import SwiftUI
 struct ProfileView: View {
     @ObservedObject var viewModel: ProfileViewModel
     
+    // State to trigger the confirmation alert
+    @State private var showSignOutAlert: Bool = false
+    
     var body: some View {
-        NavigationView {
-            ScrollView {
-                VStack(spacing: 24) {
-                    // Personalized Greeting
-                    greetingSection
-                    
-                    // Tariff Selection
-                    tariffSection
-                    
-                    // Preferences
-                    preferencesSection
-                    
-                    // Help Button
-                    helpButton
-                    
-                    // Mock Mode Caption
-                    mockModeCaption
-                    
-                    Spacer()
+        NavigationStack {
+            List {
+                // SECTION 1: User Account Header
+                Section {
+                    HStack(spacing: 12) {
+                        // Avatar Placeholder
+                        ZStack {
+                            Circle()
+                                .fill(Color.gray.opacity(0.2))
+                                .frame(width: 50, height: 50)
+                            
+                            Text(getInitials(from: viewModel.userName))
+                                .font(.title3)
+                                .fontWeight(.semibold)
+                                .foregroundStyle(.gray)
+                        }
+                        
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(viewModel.userName)
+                                .font(.headline)
+                                .foregroundStyle(.primary)
+                            
+                            Text(viewModel.userEmail)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                 }
-                .padding(.top, 16)
+                
+                // SECTION 2: Energy Preferences
+                Section {
+                    // Tariff Picker
+                    Picker(selection: $viewModel.selectedTariff) {
+                        Text("Time-of-Use (Peak/Off-Peak)").tag("ToD")
+                        Text("Fixed Rate").tag("Fixed")
+                    } label: {
+                        HStack(spacing: 12) {
+                            iconView(icon: "bolt.badge.clock.fill", color: .orange)
+                            Text("Tariff Plan")
+                        }
+                    }
+                    
+                    // Auto-Schedule
+                    Toggle(isOn: $viewModel.autoSchedule) {
+                        HStack(spacing: 12) {
+                            iconView(icon: "calendar.badge.clock", color: .blue)
+                            
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Auto-Schedule")
+                                Text("Shift devices automatically")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                } header: {
+                    Text("Energy Settings")
+                }
+                
+                // SECTION 3: Notifications
+                // Removed Face ID as it adds unnecessary friction for a utility app
+                Section {
+                    Toggle(isOn: $viewModel.notifyForSavings) {
+                        HStack(spacing: 12) {
+                            iconView(icon: "bell.badge.fill", color: .red)
+                            Text("Savings Alerts")
+                        }
+                    }
+                } header: {
+                    Text("Preferences")
+                }
+                
+                // SECTION 4: Support (Hierarchical Navigation)
+                Section {
+                    NavigationLink(destination: Text("Help Center Placeholder")) {
+                        HStack(spacing: 12) {
+                            iconView(icon: "questionmark.circle.fill", color: .blue)
+                            Text("Help & Support")
+                        }
+                    }
+                    
+                    NavigationLink(destination: Text("Privacy Policy Placeholder")) {
+                        HStack(spacing: 12) {
+                            iconView(icon: "hand.raised.fill", color: .indigo)
+                            Text("Privacy Policy")
+                        }
+                    }
+                } header: {
+                    Text("Support")
+                }
+                
+                // SECTION 5: Sign Out
+                Section {
+                    Button(role: .destructive, action: {
+                        // Trigger the alert state
+                        showSignOutAlert = true
+                    }) {
+                        Text("Sign Out")
+                            .frame(maxWidth: .infinity)
+                    }
+                } footer: {
+                    HStack {
+                        Spacer()
+                        Text("Sense \(viewModel.appVersion)")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .padding(.top, 20)
+                        Spacer()
+                    }
+                }
             }
             .navigationTitle("Profile")
-            .background(Color(UIColor.systemBackground))
-        }
-    }
-    
-    // MARK: - Greeting Section
-    
-    private var greetingSection: some View {
-        VStack(spacing: 8) {
-            Text("Hi, \(viewModel.userName)!")
-                .font(.title)
-                .fontWeight(.bold)
-                .foregroundColor(.primary)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 16)
-    }
-    
-    // MARK: - Tariff Section
-    
-    private var tariffSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Tariff Plan")
-                .font(.headline)
-                .padding(.horizontal, 16)
+            .listStyle(.insetGrouped)
             
-            VStack(spacing: 0) {
-                Picker("Tariff Plan", selection: $viewModel.selectedTariff) {
-                    Text("Time-of-Use (Peak/Off-Peak)").tag("ToD")
+            // MARK: - Sign Out Alert Logic
+            .alert("Sign Out", isPresented: $showSignOutAlert) {
+                Button("Cancel", role: .cancel) { }
+                Button("Sign Out", role: .destructive) {
+                    viewModel.signOut()
                 }
-                .pickerStyle(.menu)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-                .onChange(of: viewModel.selectedTariff) { newValue in
-                    viewModel.updateTariff(newValue)
-                }
+            } message: {
+                Text("Are you sure you want to sign out?")
             }
-            .background(
-                RoundedRectangle(cornerRadius: 12)
-                    .fill(Color(UIColor.secondarySystemBackground))
-            )
-            .padding(.horizontal, 16)
         }
     }
     
-    // MARK: - Preferences Section
+    // Helper for consistent icons
+    private func iconView(icon: String, color: Color) -> some View {
+        Image(systemName: icon)
+            .font(.body)
+            .foregroundStyle(.white)
+            .frame(width: 28, height: 28)
+            .background(color)
+            .clipShape(RoundedRectangle(cornerRadius: 6))
+    }
     
-    private var preferencesSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Preferences")
-                .font(.headline)
-                .padding(.horizontal, 16)
-            
-            VStack(spacing: 0) {
-                // Notifications Toggle
-                Toggle(isOn: $viewModel.notifyForSavings) {
-                    HStack(spacing: 12) {
-                        Image(systemName: "bell.fill")
-                            .font(.title3)
-                            .foregroundColor(Color("Primary"))
-                            .frame(width: 32)
-                        
-                        Text("Notify for Savings")
-                            .font(.body)
-                            .foregroundColor(.primary)
-                    }
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-                .onChange(of: viewModel.notifyForSavings) { _ in
-                    viewModel.toggleNotifications()
-                }
-                
-                Divider()
-                    .padding(.leading, 60)
-                
-                // Auto-Schedule Toggle
-                Toggle(isOn: $viewModel.autoSchedule) {
-                    HStack(spacing: 12) {
-                        Image(systemName: "calendar.badge.clock")
-                            .font(.title3)
-                            .foregroundColor(Color("Primary"))
-                            .frame(width: 32)
-                        
-                        Text("Auto-Schedule")
-                            .font(.body)
-                            .foregroundColor(.primary)
-                    }
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-                .onChange(of: viewModel.autoSchedule) { _ in
-                    viewModel.toggleAutoSchedule()
-                }
-            }
-            .background(
-                RoundedRectangle(cornerRadius: 12)
-                    .fill(Color(UIColor.secondarySystemBackground))
-            )
-            .padding(.horizontal, 16)
+    // Helper to extract initials
+    private func getInitials(from name: String) -> String {
+        let components = name.components(separatedBy: " ")
+        if let first = components.first?.first, let last = components.last?.first {
+            return "\(first)\(last)"
         }
-    }
-    
-    // MARK: - Help Button
-    
-    private var helpButton: some View {
-        Button(action: {
-            viewModel.showHelp()
-        }) {
-            HStack(spacing: 12) {
-                Text("❓")
-                    .font(.title3)
-                    .frame(width: 32)
-                
-                Text("How DTOE works")
-                    .font(.body)
-                    .foregroundColor(.primary)
-                
-                Spacer()
-                
-                Image(systemName: "chevron.right")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .background(
-                RoundedRectangle(cornerRadius: 12)
-                    .fill(Color(UIColor.secondarySystemBackground))
-            )
-        }
-        .padding(.horizontal, 16)
-    }
-    
-    // MARK: - Mock Mode Caption
-    
-    private var mockModeCaption: some View {
-        Text("Mock Data Mode • No real login")
-            .font(.caption)
-            .foregroundColor(.secondary)
-            .padding(.top, 8)
-    }
-}
-
-// MARK: - Preview
-
-struct ProfileView_Previews: PreviewProvider {
-    static var previews: some View {
-        let viewModel = ProfileViewModel()
-        
-        return ProfileView(viewModel: viewModel)
+        return ""
     }
 }

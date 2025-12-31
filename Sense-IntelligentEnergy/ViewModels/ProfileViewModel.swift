@@ -10,42 +10,33 @@ import Foundation
 import Combine
 
 class ProfileViewModel: ObservableObject {
-    // MARK: - Published Properties
+    // MARK: User Info
+    @Published var userName: String = "John Doe"
+    @Published var userEmail: String = "johndoe@example.com"
+    @Published var memberSince: String = "Member since 2025"
     
-    @Published var userName: String = "Alex"
+    // MARK: Preferences
     @Published var selectedTariff: String = "ToD"
     @Published var notifyForSavings: Bool = true
     @Published var autoSchedule: Bool = true
+    @Published var faceIDEnabled: Bool = true
     
-    // MARK: - Initialization
+    // MARK: App Info
+    let appVersion: String = "1.0.2"
     
+    // MARK: Initialization
     init() {
-        // Mock data is initialized directly in property declarations
+        //Fetch from a Default API once created on the backend level
     }
     
-    // MARK: - Public Methods
-    
-    /// Updates the selected tariff plan
-    /// - Parameter tariff: The new tariff plan identifier
-    func updateTariff(_ tariff: String) {
+    // MARK: Actions
+    func updateTarriff(_ tariff: String) {
         selectedTariff = tariff
+        // save to preferences
     }
     
-    /// Toggles the notifications preference
-    func toggleNotifications() {
-        notifyForSavings.toggle()
-    }
-    
-    /// Toggles the auto-schedule preference
-    func toggleAutoSchedule() {
-        autoSchedule.toggle()
-    }
-    
-    /// Shows help information about DTOE functionality
-    /// Placeholder for future implementation
-    func showHelp() {
-        // TODO: Implement help screen navigation or modal presentation
-        // This will be implemented when the help view is created
-        print("Help requested - DTOE explanation")
+    func signOut() {
+        // handle sinout logic
+        print("User signed out")
     }
 }
