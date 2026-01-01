@@ -2,16 +2,16 @@
 //  AppliancesView.swift
 //  Sense-IntelligentEnergy
 //
-//  View for the Appliances tab
-//  Displays all connected appliances with controls
+//  Updated: Empty State & Add Device Sheet
 //
 
 import SwiftUI
 
 struct AppliancesView: View {
     @ObservedObject var viewModel: AppliancesViewModel
+    @State private var showAddSheet = false
     
-    // Grid Configuration: 2 flexible columns
+    // Grid Configuration
     let columns = [
         GridItem(.flexible(), spacing: 16),
         GridItem(.flexible(), spacing: 16)
@@ -24,39 +24,85 @@ struct AppliancesView: View {
                 Color(UIColor.systemGroupedBackground)
                     .ignoresSafeArea()
                 
-                ScrollView {
-                    LazyVGrid(columns: columns, spacing: 16) {
-                        ForEach(viewModel.appliances) { appliance in
-                            ApplianceTile(
-                                appliance: appliance,
-                                color: viewModel.color(for: appliance.type),
-                                onToggle: {
-                                    viewModel.toggleAppliance(appliance)
-                                }
-                            )
+                if viewModel.appliances.isEmpty {
+                    // MARK: - Empty State
+                    emptyStateView
+                } else {
+                    // MARK: - Appliance Grid
+                    ScrollView {
+                        LazyVGrid(columns: columns, spacing: 16) {
+                            ForEach(viewModel.appliances) { appliance in
+                                ApplianceTile(
+                                    appliance: appliance,
+                                    color: viewModel.color(for: appliance.type),
+                                    onToggle: {
+                                        viewModel.toggleAppliance(appliance)
+                                    }
+                                )
+                            }
                         }
+                        .padding(16)
                     }
-                    .padding(16)
                 }
             }
             .navigationTitle("Appliances")
             .toolbar {
-                // The "+" Button
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button(action: {
-                        viewModel.addMockAppliance()
-                    }) {
+                    Button(action: { showAddSheet = true }) {
                         Image(systemName: "plus.circle.fill")
                             .font(.system(size: 22))
                             .foregroundStyle(Color.green)
                     }
                 }
             }
+            .sheet(isPresented: $showAddSheet) {
+                AddApplianceSheet(viewModel: viewModel)
+                    .presentationDetents([.medium, .large])
+            }
+        }
+    }
+    
+    private var emptyStateView: some View {
+        VStack(spacing: 20) {
+            Image(systemName: "powerplug.fill")
+                .font(.system(size: 60))
+                .foregroundStyle(Color.gray.opacity(0.3))
+                .padding()
+                .background(
+                    Circle()
+                        .fill(Color.gray.opacity(0.1))
+                        .frame(width: 120, height: 120)
+                )
+            
+            VStack(spacing: 8) {
+                Text("No Devices Found")
+                    .font(.title3)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(.primary)
+                
+                Text("Tap the + button above to add your appliance.")
+                    .font(.body)
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 40)
+            }
+            
+            Button(action: { showAddSheet = true }) {
+                Text("Add Device")
+                    .fontWeight(.semibold)
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 12)
+                    .background(Color.green)
+                    .cornerRadius(10)
+            }
+            .padding(.top, 10)
         }
     }
 }
 
 // MARK: - The Tile Component
+
 struct ApplianceTile: View {
     let appliance: Appliance
     let color: Color
@@ -81,10 +127,7 @@ struct ApplianceTile: View {
                     
                     Spacer()
                     
-                    // Native Toggle Switch
-                    // We use a non-interactive image/capsule here visually,
-                    // or a real toggle that passes the tap through.
-                    // To look like the reference, let's use a Status Indicator or Toggle.
+                    // Native Toggle Switch (Visual only, button handles tap)
                     Toggle("", isOn: Binding(
                         get: { appliance.isOn },
                         set: { _ in onToggle() }
@@ -133,3 +176,6 @@ struct ScaleButtonStyle: ButtonStyle {
             .animation(.spring(response: 0.3, dampingFraction: 0.6), value: configuration.isPressed)
     }
 }
+
+// (Keep your existing ApplianceTile code here or in its own file)
+// Note: If you put ApplianceTile in a separate file, remove it from here to avoid duplicates.

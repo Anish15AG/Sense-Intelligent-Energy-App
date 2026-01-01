@@ -2,10 +2,8 @@
 //  AppliancesViewModel.swift
 //  Sense-IntelligentEnergy
 //
-//  ViewModel for the Appliances tab
-//  Manages appliance list, state, and scheduling
+//  Updated: Empty by default, supports manual adding with simulation
 //
-
 
 import Foundation
 import SwiftUI
@@ -15,7 +13,8 @@ class AppliancesViewModel: ObservableObject {
     @Published var appliances: [Appliance] = []
     
     init() {
-        loadMockAppliances()
+        // Start empty for the "New User" experience
+        // loadMockAppliances() <--- Removed
     }
     
     // MARK: - Actions
@@ -24,38 +23,33 @@ class AppliancesViewModel: ObservableObject {
         HapticManager.shared.impact(style: .medium)
         if let index = appliances.firstIndex(where: { $0.id == appliance.id }) {
             appliances[index].isOn.toggle()
-            
+            // Increment usage for Dashboard Quick Access logic
             appliances[index].usageCount += 1
         }
     }
     
-    func addMockAppliance() {
-        // List of potential devices to "discover"
-        let potentialDevices: [(name: String, type: ApplianceType)] = [
-            ("Smart Lamp", .smartLights),
-            ("Bedroom AC", .airConditioner),
-            ("Kitchen Fridge", .refrigerator),
-            ("Living TV", .smartTV)
-        ]
-        
-        // Pick a random one
-        let randomDevice = potentialDevices.randomElement()!
-        
-        let newAppliance = Appliance(
-            name: randomDevice.name,
-            type: randomDevice.type,
-            isOn: false,
-            details: .ac(temperature: 24, schedule: "Auto") // Default details
-        )
-        
-        withAnimation {
-            appliances.append(newAppliance)
+    /// Adds a specific device (called from the Sheet)
+    func addDevice(type: ApplianceType, name: String, completion: @escaping () -> Void) {
+        // Simulate a "Connecting..." network delay (1.5 seconds)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            let newAppliance = Appliance(
+                name: name,
+                type: type,
+                isOn: false,
+                // Assign default details based on type (Logic placeholder)
+                details: self.defaultDetails(for: type)
+            )
+            
+            withAnimation {
+                self.appliances.append(newAppliance)
+            }
+            HapticManager.shared.notification(type: .success)
+            completion()
         }
-        HapticManager.shared.notification(type: .success)
     }
     
-    // MARK: - Helper: Color Mapping
-    // Returns a color based on the appliance type for that "Shortcuts" look
+    // MARK: - Helpers
+    
     func color(for type: ApplianceType) -> Color {
         switch type {
         case .airConditioner: return .cyan
@@ -67,12 +61,13 @@ class AppliancesViewModel: ObservableObject {
         }
     }
     
-    // MARK: - Initial Data
-    private func loadMockAppliances() {
-        appliances = [
-            Appliance(name: "Air Conditioner", type: .airConditioner, isOn: true, details: .ac(temperature: 24, schedule: "Mon–Fri")),
-            Appliance(name: "Washing Machine", type: .washingMachine, isOn: false, details: .washingMachine(schedule: "Today, 11 PM")),
-            Appliance(name: "Water Geyser", type: .waterGeyser, isOn: true, details: .geyser(timerMinutes: 30))
-        ]
+    private func defaultDetails(for type: ApplianceType) -> ApplianceDetails {
+        switch type {
+        case .airConditioner: return .ac(temperature: 24, schedule: "Auto")
+        case .washingMachine: return .washingMachine(schedule: "None")
+        case .waterGeyser: return .geyser(timerMinutes: 20)
+        // Fallback for types not yet in ApplianceDetails enum
+        default: return .ac(temperature: 24, schedule: "None")
+        }
     }
 }
