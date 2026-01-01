@@ -2,7 +2,7 @@
 //  DashboardViewModel.swift
 //  Sense-IntelligentEnergy
 //
-//  Updated: Fixed Mock Data (No Randomness) & Notification Logic
+//  Updated: Fixed Quick Access Logic (Top 3 by Usage)
 //
 
 import Foundation
@@ -18,8 +18,6 @@ class DashboardViewModel: ObservableObject {
     
     // UI State
     @Published var activeRecommendation: Recommendation?
-    
-    // MISSING PROPERTY WAS LIKELY HERE:
     @Published var pendingRecommendations: [Recommendation] = []
     
     @Published var showNotificationSheet: Bool = false
@@ -30,6 +28,7 @@ class DashboardViewModel: ObservableObject {
     
     // Dependencies
     private var appliancesViewModel: AppliancesViewModel?
+    private var cancellables = Set<AnyCancellable>()
     
     // Computed Properties
     var formattedUsage: String {
@@ -40,18 +39,39 @@ class DashboardViewModel: ObservableObject {
         return "₹\(Int(totalSavings))"
     }
     
+    // MARK: - FIXED: Quick Access Logic
+    // 1. Checks if appliancesViewModel exists
+    // 2. Sorts all appliances by usageCount (High to Low)
+    // 3. Takes only the top 3
     var quickAccessAppliances: [Appliance] {
-        return appliancesViewModel?.appliances.prefix(4).map { $0 } ?? []
+        guard let appVM = appliancesViewModel else { return [] }
+        
+        return appVM.appliances
+            .sorted(by: { $0.usageCount > $1.usageCount }) // Sort by most frequently used
+            .prefix(3)                                      // Limit to Max 3
+            .map { $0 }                                     // Return as Array
     }
     
     // Initialization
     init(appliancesViewModel: AppliancesViewModel? = nil) {
         self.appliancesViewModel = appliancesViewModel
         loadFixedMockData()
+        if let vm = appliancesViewModel {
+            setAppliancesViewModel(vm)
+        }
     }
     
+    // Syncs Dashboard with Appliances Tab
     func setAppliancesViewModel(_ viewModel: AppliancesViewModel) {
         self.appliancesViewModel = viewModel
+        
+        // This observer ensures that when you toggle an appliance in the other tab,
+        // the Dashboard updates immediately (re-sorting the Quick Access list).
+        viewModel.$appliances
+            .sink { [weak self] _ in
+                self?.objectWillChange.send()
+            }
+            .store(in: &cancellables)
     }
     
     // MARK: - Actions
@@ -119,10 +139,9 @@ class DashboardViewModel: ObservableObject {
     }
     
     func toggleAppliance(_ appliance: Appliance) {
-        HapticManager.shared.impact(style: .medium)
-        if let index = appliancesViewModel?.appliances.firstIndex(where: { $0.id == appliance.id }) {
-            appliancesViewModel?.appliances[index].isOn.toggle()
-        }
+        // Pass the toggle action to the source of truth (AppliancesViewModel)
+        // This ensures usage count is incremented correctly
+        appliancesViewModel?.toggleAppliance(appliance)
     }
     
     // MARK: - Data Loading

@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import SwiftUI
 
 enum ApplianceType: String, CaseIterable, Codable {
     case airConditioner = "AC"
@@ -38,13 +39,15 @@ struct Appliance: Identifiable {
     var type: ApplianceType
     var isOn: Bool
     var details: ApplianceDetails
+    var usageCount: Int = 0
     
-    init(id: UUID = UUID(), name: String, type: ApplianceType, isOn: Bool, details: ApplianceDetails) {
+    init(id: UUID = UUID(), name: String, type: ApplianceType, isOn: Bool, details: ApplianceDetails, usageCount: Int = 0) {
         self.id = id
         self.name = name
         self.type = type
         self.isOn = isOn
         self.details = details
+        self.usageCount = usageCount
     }
 }
 

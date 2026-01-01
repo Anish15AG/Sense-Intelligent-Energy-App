@@ -24,10 +24,11 @@ class AppliancesViewModel: ObservableObject {
         HapticManager.shared.impact(style: .medium)
         if let index = appliances.firstIndex(where: { $0.id == appliance.id }) {
             appliances[index].isOn.toggle()
+            
+            appliances[index].usageCount += 1
         }
     }
     
-    /// Simulates finding and adding a new device
     func addMockAppliance() {
         // List of potential devices to "discover"
         let potentialDevices: [(name: String, type: ApplianceType)] = [
