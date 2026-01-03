@@ -2,7 +2,7 @@
 //  AppliancesView.swift
 //  Sense-IntelligentEnergy
 //
-//  Updated: Empty State & Add Device Sheet
+//  Updated: Safe Binding to prevent "Index out of range" crash
 //
 
 import SwiftUI
@@ -10,6 +10,7 @@ import SwiftUI
 struct AppliancesView: View {
     @ObservedObject var viewModel: AppliancesViewModel
     @State private var showAddSheet = false
+    @State private var selectedAppliance: Appliance?
     
     // Grid Configuration
     let columns = [
@@ -25,10 +26,8 @@ struct AppliancesView: View {
                     .ignoresSafeArea()
                 
                 if viewModel.appliances.isEmpty {
-                    // MARK: - Empty State
                     emptyStateView
                 } else {
-                    // MARK: - Appliance Grid
                     ScrollView {
                         LazyVGrid(columns: columns, spacing: 16) {
                             ForEach(viewModel.appliances) { appliance in
@@ -37,6 +36,9 @@ struct AppliancesView: View {
                                     color: viewModel.color(for: appliance.type),
                                     onToggle: {
                                         viewModel.toggleAppliance(appliance)
+                                    },
+                                    onTapBody: {
+                                        selectedAppliance = appliance
                                     }
                                 )
                             }
@@ -55,13 +57,52 @@ struct AppliancesView: View {
                     }
                 }
             }
+            // Add Device Sheet
             .sheet(isPresented: $showAddSheet) {
                 AddApplianceSheet(viewModel: viewModel)
                     .presentationDetents([.medium, .large])
             }
+            // Detail Sheet (Crash Fixed)
+            .sheet(item: $selectedAppliance) { item in
+                // Find index of the selected item
+                if let index = viewModel.appliances.firstIndex(where: { $0.id == item.id }) {
+                    // Create a "Safe Binding" that won't crash if index becomes invalid during delete
+                    let safeBinding = Binding<Appliance>(
+                        get: {
+                            // Verify index is still valid before reading
+                            if viewModel.appliances.indices.contains(index) {
+                                return viewModel.appliances[index]
+                            } else {
+                                return item // Return static copy if deleted (prevents crash)
+                            }
+                        },
+                        set: { newValue in
+                            // Verify index is valid before writing
+                            if viewModel.appliances.indices.contains(index) {
+                                viewModel.appliances[index] = newValue
+                            }
+                        }
+                    )
+                    
+                    ApplianceDetailView(
+                        appliance: safeBinding,
+                        onDelete: {
+                            // 1. Close the sheet first
+                            selectedAppliance = nil
+                            
+                            // 2. Delete data after delay (Animation safety)
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                                viewModel.deleteAppliance(item)
+                            }
+                        }
+                    )
+                    .presentationDetents([.medium, .large])
+                }
+            }
         }
     }
     
+    // Empty State Component
     private var emptyStateView: some View {
         VStack(spacing: 20) {
             Image(systemName: "powerplug.fill")
@@ -69,9 +110,7 @@ struct AppliancesView: View {
                 .foregroundStyle(Color.gray.opacity(0.3))
                 .padding()
                 .background(
-                    Circle()
-                        .fill(Color.gray.opacity(0.1))
-                        .frame(width: 120, height: 120)
+                    Circle().fill(Color.gray.opacity(0.1)).frame(width: 120, height: 120)
                 )
             
             VStack(spacing: 8) {
@@ -80,7 +119,7 @@ struct AppliancesView: View {
                     .fontWeight(.semibold)
                     .foregroundStyle(.primary)
                 
-                Text("Tap the + button above to add your appliance.")
+                Text("Tap the + button above to add your first smart appliance.")
                     .font(.body)
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondary)
@@ -101,19 +140,17 @@ struct AppliancesView: View {
     }
 }
 
-// MARK: - The Tile Component
-
+// Tile Component
 struct ApplianceTile: View {
     let appliance: Appliance
     let color: Color
     let onToggle: () -> Void
+    let onTapBody: () -> Void
     
     var body: some View {
-        Button(action: onToggle) {
+        Button(action: onTapBody) {
             VStack(alignment: .leading) {
-                // Top Row: Icon and Toggle
                 HStack(alignment: .top) {
-                    // Icon Circle
                     ZStack {
                         Circle()
                             .fill(appliance.isOn ? color : Color(UIColor.systemGray5))
@@ -127,19 +164,23 @@ struct ApplianceTile: View {
                     
                     Spacer()
                     
-                    // Native Toggle Switch (Visual only, button handles tap)
-                    Toggle("", isOn: Binding(
-                        get: { appliance.isOn },
-                        set: { _ in onToggle() }
-                    ))
-                    .labelsHidden()
-                    .tint(color)
-                    .scaleEffect(0.8) // Make it slightly smaller to fit
+                    // Independent Toggle Button
+                    Button(action: onToggle) {
+                        Capsule()
+                            .fill(appliance.isOn ? color : Color(UIColor.systemGray4))
+                            .frame(width: 48, height: 28)
+                            .overlay(
+                                Circle()
+                                    .fill(.white)
+                                    .padding(2)
+                                    .offset(x: appliance.isOn ? 10 : -10)
+                            )
+                    }
+                    .buttonStyle(.plain)
                 }
                 
                 Spacer()
                 
-                // Bottom Row: Name and Status Text
                 VStack(alignment: .leading, spacing: 4) {
                     Text(appliance.name)
                         .font(.headline)
@@ -153,22 +194,19 @@ struct ApplianceTile: View {
                 }
             }
             .padding(16)
-            .frame(height: 160) // Fixed height for square-ish look
+            .frame(height: 160)
             .background(Color(UIColor.secondarySystemGroupedBackground))
             .clipShape(RoundedRectangle(cornerRadius: 20))
-            // Subtle shadow for depth
             .shadow(color: .black.opacity(0.05), radius: 5, x: 0, y: 2)
-            // Border when active (Optional, adds a nice touch)
             .overlay(
                 RoundedRectangle(cornerRadius: 20)
                     .stroke(appliance.isOn ? color.opacity(0.5) : Color.clear, lineWidth: 2)
             )
         }
-        .buttonStyle(ScaleButtonStyle()) // Adds a press-down animation
+        .buttonStyle(ScaleButtonStyle())
     }
 }
 
-// Helper for button press animation
 struct ScaleButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -176,6 +214,3 @@ struct ScaleButtonStyle: ButtonStyle {
             .animation(.spring(response: 0.3, dampingFraction: 0.6), value: configuration.isPressed)
     }
 }
-
-// (Keep your existing ApplianceTile code here or in its own file)
-// Note: If you put ApplianceTile in a separate file, remove it from here to avoid duplicates.

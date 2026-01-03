@@ -2,10 +2,9 @@
 //  AddApplianceSheet.swift
 //  Sense-IntelligentEnergy
 //
-//  Created by Anish  on 01/01/26.
+//  Updated: Smart Naming Logic & Fixes
 //
 
-import Foundation
 import SwiftUI
 
 struct AddApplianceSheet: View {
@@ -13,11 +12,18 @@ struct AddApplianceSheet: View {
     @Environment(\.dismiss) var dismiss
     
     // Form State
-    @State private var selectedType: ApplianceType = .smartLights
+    @State private var selectedType: ApplianceType? = nil
     @State private var deviceName: String = ""
-    @State private var isScanning: Bool = false // Logic for "Connecting..." state
+    
+    // Logic State
+    @State private var isScanning: Bool = false
+    @State private var isSuccess: Bool = false
     
     let columns = [GridItem(.adaptive(minimum: 80, maximum: 100), spacing: 20)]
+    
+    var isValid: Bool {
+        return selectedType != nil && !deviceName.trimmingCharacters(in: .whitespaces).isEmpty
+    }
     
     var body: some View {
         NavigationStack {
@@ -25,7 +31,9 @@ struct AddApplianceSheet: View {
                 Color(UIColor.systemGroupedBackground)
                     .ignoresSafeArea()
                 
-                if isScanning {
+                if isSuccess {
+                    successView
+                } else if isScanning {
                     scanningView
                 } else {
                     selectionForm
@@ -34,7 +42,7 @@ struct AddApplianceSheet: View {
             .navigationTitle("Add Accessory")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if !isScanning {
+                if !isScanning && !isSuccess {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Cancel") { dismiss() }
                     }
@@ -42,7 +50,7 @@ struct AddApplianceSheet: View {
                         Button("Add") {
                             startAddingProcess()
                         }
-                        .disabled(deviceName.isEmpty)
+                        .disabled(!isValid)
                         .fontWeight(.bold)
                     }
                 }
@@ -50,11 +58,9 @@ struct AddApplianceSheet: View {
         }
     }
     
-    // MARK: - Form View
     private var selectionForm: some View {
         ScrollView {
             VStack(spacing: 24) {
-                // 1. Device Type Grid
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Select Device Type")
                         .font(.headline)
@@ -67,10 +73,9 @@ struct AddApplianceSheet: View {
                                 isSelected: selectedType == type,
                                 color: viewModel.color(for: type)
                             ) {
-                                selectedType = type
-                                // Auto-fill name if empty or default
-                                if deviceName.isEmpty || ApplianceType.allCases.map({ $0.rawValue }).contains(deviceName) {
-                                    deviceName = type.rawValue
+                                withAnimation {
+                                    updateNameLogic(newType: type)
+                                    selectedType = type
                                 }
                             }
                         }
@@ -78,7 +83,6 @@ struct AddApplianceSheet: View {
                     .padding(.horizontal)
                 }
                 
-                // 2. Name Input
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Device Name")
                         .font(.headline)
@@ -90,14 +94,11 @@ struct AddApplianceSheet: View {
                         .cornerRadius(12)
                         .padding(.horizontal)
                 }
-                
-                Spacer()
             }
             .padding(.top, 20)
         }
     }
     
-    // MARK: - Scanning/Loading View
     private var scanningView: some View {
         VStack(spacing: 24) {
             ProgressView()
@@ -111,25 +112,58 @@ struct AddApplianceSheet: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .transition(.opacity)
+    }
+    
+    private var successView: some View {
+        VStack(spacing: 20) {
+            ZStack {
+                Circle()
+                    .fill(Color.green)
+                    .frame(width: 80, height: 80)
+                
+                Image(systemName: "checkmark")
+                    .font(.system(size: 40, weight: .bold))
+                    .foregroundStyle(.white)
+            }
+            .transition(.scale.combined(with: .opacity))
+            
+            Text("Added Successfully")
+                .font(.headline)
+                .transition(.opacity)
+        }
     }
     
     // MARK: - Logic
     
-    func startAddingProcess() {
-        withAnimation {
-            isScanning = true
-        }
+    // Fix: Smart Name Updating
+    func updateNameLogic(newType: ApplianceType) {
+        let allDefaultNames = ApplianceType.allCases.map { $0.rawValue }
         
-        // Call ViewModel to add (it handles the delay)
-        viewModel.addDevice(type: selectedType, name: deviceName) {
-            // On completion
-            dismiss()
+        if deviceName.isEmpty || allDefaultNames.contains(deviceName) {
+            deviceName = newType.rawValue
+        }
+    }
+    
+    func startAddingProcess() {
+        guard let type = selectedType else { return }
+        
+        withAnimation { isScanning = true }
+        
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            viewModel.addDevice(type: type, name: deviceName) {
+                withAnimation(.spring(response: 0.5, dampingFraction: 0.7)) {
+                    isScanning = false
+                    isSuccess = true
+                }
+                
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+                    dismiss()
+                }
+            }
         }
     }
 }
 
-// Sub-component for the Grid Button
 struct DeviceTypeButton: View {
     let type: ApplianceType
     let isSelected: Bool

@@ -2,7 +2,7 @@
 //  DashboardViewModel.swift
 //  Sense-IntelligentEnergy
 //
-//  Updated: Fixed Quick Access Logic (Top 3 by Usage)
+//  Updated: Fixed "Switch must be exhaustive" error
 //
 
 import Foundation
@@ -39,10 +39,7 @@ class DashboardViewModel: ObservableObject {
         return "₹\(Int(totalSavings))"
     }
     
-    // MARK: - FIXED: Quick Access Logic
-    // 1. Checks if appliancesViewModel exists
-    // 2. Sorts all appliances by usageCount (High to Low)
-    // 3. Takes only the top 3
+    // MARK: - Quick Access Logic
     var quickAccessAppliances: [Appliance] {
         guard let appVM = appliancesViewModel else { return [] }
         
@@ -65,8 +62,6 @@ class DashboardViewModel: ObservableObject {
     func setAppliancesViewModel(_ viewModel: AppliancesViewModel) {
         self.appliancesViewModel = viewModel
         
-        // This observer ensures that when you toggle an appliance in the other tab,
-        // the Dashboard updates immediately (re-sorting the Quick Access list).
         viewModel.$appliances
             .sink { [weak self] _ in
                 self?.objectWillChange.send()
@@ -80,25 +75,18 @@ class DashboardViewModel: ObservableObject {
         HapticManager.shared.impact(style: .medium)
         applyApplianceChange(recommendation)
         
-        // Remove from active view
         withAnimation {
             self.activeRecommendation = nil
         }
     }
     
-    // Called when user taps "Later" on the Dashboard
     func remindLater(_ recommendation: Recommendation) {
         HapticManager.shared.impact(style: .light)
         withAnimation {
-            // 1. Remove from Dashboard Card
             self.activeRecommendation = nil
-            
-            // 2. Add to Pending List (This is what the Sheet reads)
             if !pendingRecommendations.contains(where: { $0.id == recommendation.id }) {
                 pendingRecommendations.append(recommendation)
             }
-            
-            // 3. Trigger Red Dot
             self.hasUnreadNotifications = true
         }
     }
@@ -108,11 +96,9 @@ class DashboardViewModel: ObservableObject {
         hasUnreadNotifications = false
     }
     
-    // Called when user accepts from the Sheet
     func acceptFromSheet(_ recommendation: Recommendation) {
         applyApplianceChange(recommendation)
         
-        // Remove from list
         if let index = pendingRecommendations.firstIndex(of: recommendation) {
             pendingRecommendations.remove(at: index)
         }
@@ -133,14 +119,15 @@ class DashboardViewModel: ObservableObject {
                 updatedAppliance.details = .washingMachine(schedule: recommendation.suggestedTime)
             case .geyser(let timer):
                 updatedAppliance.details = .geyser(timerMinutes: timer)
+            default:
+                // FIX: Handle Smart Lights and any other new types that don't support scheduling here.
+                break
             }
             appliancesViewModel.appliances[index] = updatedAppliance
         }
     }
     
     func toggleAppliance(_ appliance: Appliance) {
-        // Pass the toggle action to the source of truth (AppliancesViewModel)
-        // This ensures usage count is incremented correctly
         appliancesViewModel?.toggleAppliance(appliance)
     }
     
@@ -151,7 +138,6 @@ class DashboardViewModel: ObservableObject {
         self.totalSavings = 114.0
         self.isPeakTariff = true
         
-        // Mock Recommendation
         self.activeRecommendation = Recommendation(
             applianceName: "Washing Machine",
             suggestedTime: "11:00 PM",
@@ -159,7 +145,6 @@ class DashboardViewModel: ObservableObject {
             reason: "Shift for off-peak rates"
         )
         
-        // Fixed Hourly Data
         let fixedPattern: [Double] = [
             0.3, 0.3, 0.3, 0.3, 0.4, 0.6, // 12 AM - 5 AM
             1.8, 2.5, 2.2, 1.5, 1.2, 1.1, // 6 AM - 11 AM

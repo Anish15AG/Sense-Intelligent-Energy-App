@@ -2,7 +2,7 @@
 //  Appliance.swift
 //  Sense-IntelligentEnergy
 //
-//  Created by Anish  on 05/12/25.
+//  Updated: Added brightness support for Smart Lights
 //
 
 import Foundation
@@ -27,10 +27,12 @@ enum ApplianceType: String, CaseIterable, Codable {
         }
     }
 }
+
 enum ApplianceDetails {
     case ac(temperature: Int, schedule: String)
     case washingMachine(schedule: String)
     case geyser(timerMinutes: Int)
+    case smartLights(brightness: Double)
 }
 
 struct Appliance: Identifiable {
@@ -50,4 +52,3 @@ struct Appliance: Identifiable {
         self.usageCount = usageCount
     }
 }
-

@@ -59,6 +59,8 @@ struct ApplianceRow: View {
             return schedule
         case .geyser(let timerMinutes):
             return "\(timerMinutes) min timer"
+        case .smartLights(brightness: let brightness):
+            return "\(brightness)% brightness"
         }
     }
 }

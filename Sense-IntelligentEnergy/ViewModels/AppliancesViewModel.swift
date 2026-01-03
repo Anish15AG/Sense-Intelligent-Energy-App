@@ -2,7 +2,7 @@
 //  AppliancesViewModel.swift
 //  Sense-IntelligentEnergy
 //
-//  Updated: Empty by default, supports manual adding with simulation
+//  Updated: Default details for Smart Lights
 //
 
 import Foundation
@@ -13,8 +13,7 @@ class AppliancesViewModel: ObservableObject {
     @Published var appliances: [Appliance] = []
     
     init() {
-        // Start empty for the "New User" experience
-        // loadMockAppliances() <--- Removed
+        
     }
     
     // MARK: - Actions
@@ -23,20 +22,16 @@ class AppliancesViewModel: ObservableObject {
         HapticManager.shared.impact(style: .medium)
         if let index = appliances.firstIndex(where: { $0.id == appliance.id }) {
             appliances[index].isOn.toggle()
-            // Increment usage for Dashboard Quick Access logic
             appliances[index].usageCount += 1
         }
     }
     
-    /// Adds a specific device (called from the Sheet)
     func addDevice(type: ApplianceType, name: String, completion: @escaping () -> Void) {
-        // Simulate a "Connecting..." network delay (1.5 seconds)
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
             let newAppliance = Appliance(
                 name: name,
                 type: type,
                 isOn: false,
-                // Assign default details based on type (Logic placeholder)
                 details: self.defaultDetails(for: type)
             )
             
@@ -45,6 +40,15 @@ class AppliancesViewModel: ObservableObject {
             }
             HapticManager.shared.notification(type: .success)
             completion()
+        }
+    }
+    
+    func deleteAppliance(_ appliance: Appliance) {
+        if let index = appliances.firstIndex(where: { $0.id == appliance.id }) {
+            withAnimation {
+                appliances.remove(at: index)
+            }
+            HapticManager.shared.notification(type: .warning)
         }
     }
     
@@ -66,7 +70,7 @@ class AppliancesViewModel: ObservableObject {
         case .airConditioner: return .ac(temperature: 24, schedule: "Auto")
         case .washingMachine: return .washingMachine(schedule: "None")
         case .waterGeyser: return .geyser(timerMinutes: 20)
-        // Fallback for types not yet in ApplianceDetails enum
+        case .smartLights: return .smartLights(brightness: 0.8)
         default: return .ac(temperature: 24, schedule: "None")
         }
     }
