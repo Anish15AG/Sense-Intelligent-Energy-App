@@ -11,7 +11,7 @@ import SwiftUI
 enum OnboardingFlowState {
     case tour       // Screens 1-3
     case auth       // Screen 4 (Login/Signup)
-    case setup      // Screen 5 (Tariff/Budget)
+    case setup      // Screen 5 (Personalization)
     case completed  // Done
 }
 
@@ -21,50 +21,89 @@ class OnboardingViewModel: ObservableObject {
     @Published var flowState: OnboardingFlowState = .tour
     
     // Auth State
-    @Published var isLoginMode: Bool = false // Toggle between Sign Up / Login
+    @Published var isLoginMode: Bool = false
     @Published var email: String = ""
     @Published var password: String = ""
     @Published var userName: String = ""
     
-    // Setup Data (The "Relevant Details")
-    @Published var selectedTariff: String = "Peak/Off-Peak"
-    @Published var householdSize: Int = 2
+    // MARK: - Smart Personalization Data
+    // These specific fields drive the DTOE Engine logic
+    @Published var hasSolar: Bool = false
+    @Published var dailyRoutine: String = "9-5 Work"
     @Published var monthlyBudget: String = ""
     
-    // Loading State
+    // UI Feedback State
     @Published var isProcessing: Bool = false
+    @Published var loadingMessage: String = "Processing..."
+    
+    // Validation Alerts
+    @Published var showAlert: Bool = false
+    @Published var alertMessage: String = ""
     
     // User Defaults Keys
     private let kUserName = "user_name"
-    private let kTariff = "user_tariff"
+    private let kHasSolar = "user_has_solar"
+    private let kRoutine = "user_routine"
     private let kBudget = "user_budget"
     private let kHasOnboarded = "hasCompletedOnboarding"
+    private let kIsRegistered = "is_registered"
+    
+    init() {
+        checkResumeState()
+    }
+    
+    // MARK: - Persistence Logic
+    
+    private func checkResumeState() {
+        if UserDefaults.standard.bool(forKey: kIsRegistered) && !UserDefaults.standard.bool(forKey: kHasOnboarded) {
+            self.flowState = .setup
+            self.currentPage = 4
+            self.userName = UserDefaults.standard.string(forKey: kUserName) ?? ""
+        }
+    }
     
     // MARK: - Actions
     
     func handleAuth() {
+        // Validation
+        if email.trimmingCharacters(in: .whitespaces).isEmpty || password.isEmpty {
+            alertMessage = "Please enter your email and password."
+            showAlert = true
+            return
+        }
+        
+        if !isLoginMode && userName.trimmingCharacters(in: .whitespaces).isEmpty {
+            alertMessage = "Please enter your name."
+            showAlert = true
+            return
+        }
+        
         hideKeyboard()
+        loadingMessage = isLoginMode ? "Logging in..." : "Creating account..."
         withAnimation { isProcessing = true }
         
-        // SIMULATION: Supabase Auth Call would go here
+        // SIMULATION: Auth Call
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
             self.isProcessing = false
             
             if self.isLoginMode {
-                // If Login, skip setup and finish
                 self.completeOnboarding()
             } else {
-                // If Sign Up, go to Setup Screen
+                UserDefaults.standard.set(true, forKey: self.kIsRegistered)
+                if !self.userName.isEmpty {
+                    UserDefaults.standard.set(self.userName, forKey: self.kUserName)
+                }
+                
                 withAnimation {
                     self.flowState = .setup
-                    self.currentPage = 4 // Move to Setup Page
+                    self.currentPage = 4
                 }
             }
         }
     }
     
-    // FIX: Added this missing function
     func completeOnboarding() {
+        loadingMessage = "Logging in..."
         withAnimation { isProcessing = true }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
             self.saveLocally()
@@ -74,10 +113,16 @@ class OnboardingViewModel: ObservableObject {
     }
     
     func completeSetup() {
+        if monthlyBudget.isEmpty {
+            alertMessage = "Please set a monthly bill target."
+            showAlert = true
+            return
+        }
+        
         hideKeyboard()
+        loadingMessage = "Personalizing your experience..."
         withAnimation { isProcessing = true }
         
-        // SIMULATION: Supabase Database Insert (Profiles Table)
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
             self.saveLocally()
             self.isProcessing = false
@@ -86,14 +131,14 @@ class OnboardingViewModel: ObservableObject {
     }
     
     private func saveLocally() {
-        // Only save name if we have it (might be empty on login)
         if !self.userName.isEmpty {
             UserDefaults.standard.set(self.userName, forKey: self.kUserName)
         }
-        UserDefaults.standard.set(self.selectedTariff, forKey: self.kTariff)
+        // Save the Smart Engine Data
+        UserDefaults.standard.set(self.hasSolar, forKey: self.kHasSolar)
+        UserDefaults.standard.set(self.dailyRoutine, forKey: self.kRoutine)
         UserDefaults.standard.set(self.monthlyBudget, forKey: self.kBudget)
         
-        // Mark Onboarding as Complete (Triggers switch to Main App)
         UserDefaults.standard.set(true, forKey: self.kHasOnboarded)
     }
     

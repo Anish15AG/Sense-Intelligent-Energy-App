@@ -10,12 +10,14 @@ import SwiftUI
 struct OnboardingView: View {
     @StateObject private var viewModel = OnboardingViewModel()
     
+    // Brand Color
+    let brandColor = Color.green
+    
     var body: some View {
         ZStack {
             // Background
             Color(UIColor.systemBackground).ignoresSafeArea()
             .onTapGesture {
-                // Tap anywhere to dismiss keyboard
                 viewModel.hideKeyboard()
             }
             
@@ -30,7 +32,7 @@ struct OnboardingView: View {
                             imageName: "leaf.circle.fill",
                             title: "Intelligent Energy",
                             description: "Sense monitors your home, optimizes your usage, and saves you money automatically.",
-                            color: .green
+                            color: brandColor
                         )
                         .tag(0)
                         
@@ -38,7 +40,7 @@ struct OnboardingView: View {
                             imageName: "bolt.shield.fill",
                             title: "Powered by DTOE",
                             description: "Our Distributed Task Offloading Engine shifts high-energy tasks to off-peak hours effortlessly.",
-                            color: .blue
+                            color: .blue // Keep generic blue just for this specific DTOE illustration if desired, or switch to brandColor
                         )
                         .tag(1)
                         
@@ -50,11 +52,11 @@ struct OnboardingView: View {
                         )
                         .tag(2)
                         
-                        // SCREEN 4: Auth (Login/Signup)
+                        // SCREEN 4: Auth
                         authView
                             .tag(3)
                         
-                        // SCREEN 5: Setup (Only shown after signup)
+                        // SCREEN 5: Setup
                         if viewModel.flowState == .setup {
                             setupView
                                 .tag(4)
@@ -73,13 +75,15 @@ struct OnboardingView: View {
                 }
             }
         }
+        .alert(isPresented: $viewModel.showAlert) {
+            Alert(title: Text("Missing Information"), message: Text(viewModel.alertMessage), dismissButton: .default(Text("OK")))
+        }
     }
     
     // MARK: - Subviews
     
     private var bottomControls: some View {
         HStack {
-            // Page Indicators
             HStack(spacing: 8) {
                 ForEach(0..<3) { index in
                     Circle()
@@ -87,60 +91,54 @@ struct OnboardingView: View {
                         .frame(width: 8, height: 8)
                 }
             }
-            
             Spacer()
-            
             Button(action: { viewModel.nextPage() }) {
                 Text("Next")
                     .fontWeight(.semibold)
                     .foregroundStyle(.white)
                     .frame(width: 100, height: 44)
-                    .background(Color.blue)
+                    .background(Color.blue) // Standard interaction blue, or change to brandColor
                     .cornerRadius(22)
             }
         }
         .padding(24)
+        .padding(.bottom, 20)
     }
     
-    // MARK: - Auth View (Screen 4)
+    // MARK: - Auth View
     private var authView: some View {
         ScrollView {
             VStack(spacing: 24) {
-                Spacer(minLength: 40)
+                Spacer(minLength: 60)
                 
-                // Header
                 Text(viewModel.isLoginMode ? "Welcome Back" : "Create Account")
                     .font(.largeTitle)
                     .fontWeight(.bold)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal)
                 
-                // Form Fields
                 VStack(spacing: 16) {
                     if !viewModel.isLoginMode {
                         inputField(icon: "person", placeholder: "Full Name", text: $viewModel.userName)
                     }
-                    
                     inputField(icon: "envelope", placeholder: "Email Address", text: $viewModel.email)
                         .keyboardType(.emailAddress)
                         .textInputAutocapitalization(.never)
-                    
                     inputField(icon: "lock", placeholder: "Password", text: $viewModel.password, isSecure: true)
                 }
                 .padding(.horizontal)
                 
-                // Main Action Button
                 Button(action: { viewModel.handleAuth() }) {
                     Text(viewModel.isLoginMode ? "Log In" : "Sign Up")
                         .fontWeight(.bold)
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
                         .frame(height: 50)
-                        .background(Color.green)
+                        .background(brandColor)
                         .cornerRadius(12)
                 }
                 .padding(.horizontal)
-                .disabled(viewModel.email.isEmpty || viewModel.password.isEmpty)
                 
-                // Divider
                 HStack {
                     Rectangle().frame(height: 1).foregroundStyle(.gray.opacity(0.3))
                     Text("OR").font(.caption).foregroundStyle(.secondary)
@@ -148,7 +146,6 @@ struct OnboardingView: View {
                 }
                 .padding(.horizontal)
                 
-                // Social Login Buttons
                 VStack(spacing: 12) {
                     socialButton(icon: "apple.logo", text: "Continue with Apple")
                     socialButton(icon: "globe", text: "Continue with Google")
@@ -157,7 +154,6 @@ struct OnboardingView: View {
                 
                 Spacer()
                 
-                // Toggle Mode
                 Button(action: {
                     withAnimation { viewModel.isLoginMode.toggle() }
                 }) {
@@ -165,58 +161,87 @@ struct OnboardingView: View {
                         .font(.subheadline)
                         .foregroundStyle(.primary)
                 }
-                .padding(.bottom, 20)
+                .padding(.bottom, 30)
             }
         }
     }
     
-    // MARK: - Setup View (Screen 5)
+    // MARK: - Setup View (Smart Personalization)
     private var setupView: some View {
         ScrollView {
-            VStack(spacing: 24) {
+            VStack(spacing: 30) {
                 Spacer(minLength: 40)
                 
                 VStack(spacing: 8) {
-                    Text("Personalize Sense")
+                    Text("Personalize Your Savings")
                         .font(.largeTitle)
                         .fontWeight(.bold)
-                    Text("Help us optimize your savings.")
+                    Text("We use this to optimize your engine.")
                         .foregroundStyle(.secondary)
                 }
                 
-                VStack(alignment: .leading, spacing: 20) {
-                    // Tariff Selection
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Tariff Plan").fontWeight(.medium)
-                        Picker("Tariff", selection: $viewModel.selectedTariff) {
-                            Text("Peak / Off-Peak").tag("Peak/Off-Peak")
-                            Text("Fixed Rate").tag("Fixed Rate")
-                        }
-                        .pickerStyle(.segmented)
-                    }
+                // 1. Solar Panels (Boolean)
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Do you have Solar Panels?")
+                        .fontWeight(.semibold)
                     
-                    // Household Size
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Household Size: \(viewModel.householdSize) People").fontWeight(.medium)
-                        Stepper(value: $viewModel.householdSize, in: 1...10) {
-                            Text("\(viewModel.householdSize) Members")
-                        }
-                        .padding()
-                        .background(Color(UIColor.secondarySystemGroupedBackground))
-                        .cornerRadius(12)
-                    }
-                    
-                    // Budget Input
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Monthly Energy Budget (₹)").fontWeight(.medium)
-                        TextField("e.g. 3000", text: $viewModel.monthlyBudget)
-                            .keyboardType(.numberPad)
-                            .padding()
-                            .background(Color(UIColor.secondarySystemGroupedBackground))
-                            .cornerRadius(12)
+                    HStack(spacing: 12) {
+                        selectionCard(
+                            title: "Yes, I do",
+                            icon: "sun.max.fill",
+                            isSelected: viewModel.hasSolar,
+                            action: { viewModel.hasSolar = true }
+                        )
+                        selectionCard(
+                            title: "No, I don't",
+                            icon: "cloud.fill",
+                            isSelected: !viewModel.hasSolar,
+                            action: { viewModel.hasSolar = false }
+                        )
                     }
                 }
-                .padding()
+                .padding(.horizontal)
+                
+                // 2. Daily Routine (Enum)
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Typical Daily Routine")
+                        .fontWeight(.semibold)
+                    
+                    HStack(spacing: 12) {
+                        selectionCard(
+                            title: "Home All Day",
+                            icon: "house.fill",
+                            isSelected: viewModel.dailyRoutine == "Home All Day",
+                            action: { viewModel.dailyRoutine = "Home All Day" }
+                        )
+                        selectionCard(
+                            title: "Work 9-5",
+                            icon: "briefcase.fill",
+                            isSelected: viewModel.dailyRoutine == "9-5 Work",
+                            action: { viewModel.dailyRoutine = "9-5 Work" }
+                        )
+                    }
+                }
+                .padding(.horizontal)
+                
+                // 3. Bill Target (Numeric)
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Monthly Bill Target")
+                        .fontWeight(.semibold)
+                    
+                    HStack {
+                        Text("₹").font(.title2).fontWeight(.bold).foregroundStyle(.secondary)
+                        TextField("e.g. 2500", text: $viewModel.monthlyBudget)
+                            .font(.title2)
+                            .fontWeight(.bold)
+                            .keyboardType(.numberPad)
+                    }
+                    .padding()
+                    .background(Color(UIColor.secondarySystemGroupedBackground))
+                    .cornerRadius(12)
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(brandColor.opacity(0.3), lineWidth: 1))
+                }
+                .padding(.horizontal)
                 
                 Spacer()
                 
@@ -226,7 +251,7 @@ struct OnboardingView: View {
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
                         .frame(height: 50)
-                        .background(Color.blue)
+                        .background(brandColor)
                         .cornerRadius(12)
                 }
                 .padding(.horizontal)
@@ -239,7 +264,7 @@ struct OnboardingView: View {
         VStack(spacing: 20) {
             ProgressView()
                 .scaleEffect(1.5)
-            Text(viewModel.isLoginMode ? "Logging in..." : "Creating your account...")
+            Text(viewModel.loadingMessage)
                 .font(.headline)
                 .foregroundStyle(.secondary)
         }
@@ -247,12 +272,34 @@ struct OnboardingView: View {
     
     // MARK: - Components
     
+    // Updated Card Component for "Smart Selection"
+    func selectionCard(title: String, icon: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 10) {
+                Image(systemName: icon)
+                    .font(.title2)
+                    .foregroundStyle(isSelected ? brandColor : .gray)
+                Text(title)
+                    .font(.subheadline)
+                    .fontWeight(.medium)
+                    .foregroundStyle(isSelected ? .primary : .secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding()
+            .background(isSelected ? brandColor.opacity(0.1) : Color(UIColor.secondarySystemGroupedBackground))
+            .cornerRadius(12)
+            .overlay(
+                RoundedRectangle(cornerRadius: 12)
+                    .stroke(isSelected ? brandColor : Color.clear, lineWidth: 2)
+            )
+        }
+    }
+    
     func inputField(icon: String, placeholder: String, text: Binding<String>, isSecure: Bool = false) -> some View {
         HStack {
             Image(systemName: icon)
                 .foregroundStyle(.gray)
                 .frame(width: 20)
-            
             if isSecure {
                 SecureField(placeholder, text: text)
             } else {
@@ -288,7 +335,6 @@ struct OnboardingView: View {
     }
 }
 
-// FIX: Restored this struct which was missing
 struct OnboardingPage: View {
     let imageName: String
     let title: String
@@ -319,5 +365,6 @@ struct OnboardingPage: View {
             Spacer()
         }
         .padding()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
