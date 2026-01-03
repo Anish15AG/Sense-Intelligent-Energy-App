@@ -110,7 +110,6 @@ class DashboardViewModel: ObservableObject {
         
         if let index = appliancesViewModel.appliances.firstIndex(where: { $0.name == recommendation.applianceName }) {
             var updatedAppliance = appliancesViewModel.appliances[index]
-            
             // Apply schedule logic
             switch updatedAppliance.details {
             case .ac(let temp, _):
@@ -120,7 +119,6 @@ class DashboardViewModel: ObservableObject {
             case .geyser(let timer):
                 updatedAppliance.details = .geyser(timerMinutes: timer)
             default:
-                // FIX: Handle Smart Lights and any other new types that don't support scheduling here.
                 break
             }
             appliancesViewModel.appliances[index] = updatedAppliance

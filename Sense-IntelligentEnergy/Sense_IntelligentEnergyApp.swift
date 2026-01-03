@@ -9,9 +9,18 @@ import SwiftUI
 
 @main
 struct Sense_IntelligentEnergyApp: App {
+    
+    //MARK: Check if Onboarding is completed
+    @AppStorage("hasCompletedOnboarding") var hasCompletedOnboarding: Bool = false
+    
     var body: some Scene {
         WindowGroup {
-            TabBarView()
+            if hasCompletedOnboarding {
+                TabBarView()
+                    .transition(.opacity)
+            } else {
+                OnboardingView()
+            }
         }
     }
 }
