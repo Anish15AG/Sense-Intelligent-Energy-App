@@ -10,10 +10,33 @@ import SwiftUI
 import Combine
 
 class AppliancesViewModel: ObservableObject {
-    @Published var appliances: [Appliance] = []
+    @Published var appliances: [Appliance] = [] {
+        didSet {
+            saveDevices() // Auto-save whenever list changes
+        }
+    }
+    
+    private let kDevicesKey = "saved_appliances"
     
     init() {
-        
+        loadDevices()
+    }
+    
+    // MARK: - Persistence
+    
+    private func saveDevices() {
+        if let encoded = try? JSONEncoder().encode(appliances) {
+            UserDefaults.standard.set(encoded, forKey: kDevicesKey)
+        }
+    }
+    
+    private func loadDevices() {
+        if let data = UserDefaults.standard.data(forKey: kDevicesKey),
+           let decoded = try? JSONDecoder().decode([Appliance].self, from: data) {
+            self.appliances = decoded
+        } else {
+            self.appliances = [] // Start empty if no data
+        }
     }
     
     // MARK: - Actions
@@ -23,6 +46,7 @@ class AppliancesViewModel: ObservableObject {
         if let index = appliances.firstIndex(where: { $0.id == appliance.id }) {
             appliances[index].isOn.toggle()
             appliances[index].usageCount += 1
+            // Save handled by didSet
         }
     }
     

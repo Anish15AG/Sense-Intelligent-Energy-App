@@ -64,7 +64,7 @@ struct OnboardingView: View {
                     }
                     .tabViewStyle(.page(indexDisplayMode: .never))
                     .animation(.easeInOut, value: viewModel.currentPage)
-                    .onChange(of: viewModel.currentPage) { _ in
+                    .onChange(of: viewModel.currentPage) {
                         viewModel.hideKeyboard()
                     }
                     
