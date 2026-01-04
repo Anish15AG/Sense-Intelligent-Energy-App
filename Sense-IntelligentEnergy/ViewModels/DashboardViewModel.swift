@@ -15,33 +15,30 @@ class DashboardViewModel: ObservableObject {
     @Published var currentUsage: Double = 0.0
     @Published var isPeakTariff: Bool = false
     
-    // Dynamic User Goals
+    // User Goals & Routine
     @Published var userBudget: Double = 3000.0
     @Published var hasSolar: Bool = false
+    @Published var userRoutine: String = "Mostly Evenings" // Default
     
     // UI State
     @Published var activeRecommendation: Recommendation?
     @Published var pendingRecommendations: [Recommendation] = []
     @Published var showNotificationSheet: Bool = false
     @Published var hasUnreadNotifications: Bool = false
-    
-    // Graph Data
     @Published var usageData: [UsageData] = []
     
-    // Dependencies
     private var appliancesViewModel: AppliancesViewModel?
     private var cancellables = Set<AnyCancellable>()
     
-    // Computed Properties
+    // Formatted Strings
     var formattedUsage: String {
-        return String(format: "%.1f kW", currentUsage)
+        return String(format: "%.2f kW", currentUsage)
     }
     
     var formattedSavings: String {
         return "₹\(Int(totalSavings))"
     }
     
-    // MARK: - Quick Access Logic
     var quickAccessAppliances: [Appliance] {
         guard let appVM = appliancesViewModel else { return [] }
         return appVM.appliances
@@ -50,32 +47,99 @@ class DashboardViewModel: ObservableObject {
             .map { $0 }
     }
     
-    // Initialization
+    // MARK: - Initialization
     init(appliancesViewModel: AppliancesViewModel? = nil) {
         self.appliancesViewModel = appliancesViewModel
-        loadFixedMockData()
-        loadUserGoals() // <--- NEW
+        
+        loadUserGoals()         // 1. Read Settings
+        generateSimulatedGraph() // 2. Draw Graph based on Settings
+        
+        // 3. Set Base Load (Phantom Power) initially
+        self.currentUsage = 0.20
         
         if let vm = appliancesViewModel {
             setAppliancesViewModel(vm)
         }
     }
     
-    // MARK: - New Logic
     func loadUserGoals() {
         // Read from Onboarding defaults
         let budgetString = UserDefaults.standard.string(forKey: "user_budget") ?? "3000"
         self.userBudget = Double(budgetString) ?? 3000.0
         self.hasSolar = UserDefaults.standard.bool(forKey: "user_has_solar")
+        self.userRoutine = UserDefaults.standard.string(forKey: "user_routine") ?? "Mostly Evenings"
+        
+        // Reload graph if goals change
+        generateSimulatedGraph()
     }
     
     func setAppliancesViewModel(_ viewModel: AppliancesViewModel) {
         self.appliancesViewModel = viewModel
+        
+        // Listen to changes in the Appliance List
         viewModel.$appliances
-            .sink { [weak self] _ in
+            .sink { [weak self] appliances in
                 self?.objectWillChange.send()
+                self?.recalculateUsage(appliances: appliances)
             }
             .store(in: &cancellables)
+    }
+    
+    // MARK: - Logic 1 Current Usage
+    private func recalculateUsage(appliances: [Appliance]) {
+        let baseLoad = 0.20 // Phantom Power
+        
+        let activeLoad = appliances
+            .filter { $0.isOn }
+            .reduce(0.0) { result, appliance in
+                return result + appliance.type.typicalPower
+            }
+        
+        self.currentUsage = baseLoad + activeLoad
+    }
+    
+    // MARK: - Logic 2: Simulation (The Graph)
+    private func generateSimulatedGraph() {
+        var newData: [UsageData] = []
+        let calendar = Calendar.current
+        let startOfDay = calendar.startOfDay(for: Date())
+        
+        // Define Patterns based on User Routine
+        let pattern: [Double]
+        
+        if userRoutine == "Spread Throughout Day" {
+            // WFH / Stay at Home: Higher mid-day usage
+            pattern = [
+                0.3, 0.3, 0.3, 0.3, 0.4, 0.6, // Night (12-5)
+                1.2, 1.8, 2.0, 2.2, 2.1, 2.0, // Morning (6-11)
+                2.2, 2.4, 2.5, 2.3, 2.2, 2.5, // Afternoon (12-5) - HIGH
+                2.8, 3.0, 2.8, 2.0, 1.5, 0.8  // Evening (6-11)
+            ]
+        } else {
+            // Mostly Evenings (Office/School): Low day, High evening
+            pattern = [
+                0.2, 0.2, 0.2, 0.2, 0.3, 0.5, // Night (12-5)
+                1.5, 2.0, 1.0, 0.5, 0.4, 0.4, // Morning Peak (6-11) - Get ready
+                0.4, 0.4, 0.5, 0.6, 1.5, 2.5, // Afternoon (12-5) - LOW
+                3.2, 3.5, 3.0, 2.5, 1.5, 0.8  // Evening Peak (6-11) - HIGH
+            ]
+        }
+        
+        // Generate Data Points
+        for (hour, baseUsage) in pattern.enumerated() {
+            if let date = calendar.date(byAdding: .hour, value: hour, to: startOfDay) {
+                // Add a little random noise so it looks "organic"
+                let noise = Double.random(in: -0.1...0.1)
+                let finalUsage = max(0.2, baseUsage + noise)
+                newData.append(UsageData(hour: date, usage: finalUsage))
+            }
+        }
+        
+        // Update Graph
+        self.usageData = newData
+        
+        // Set Mock Savings based on curve
+        self.totalSavings = self.usageData.reduce(0) { $0 + ($1.usage * 0.5) }
     }
     
     // MARK: - Actions
@@ -127,30 +191,5 @@ class DashboardViewModel: ObservableObject {
     
     func toggleAppliance(_ appliance: Appliance) {
         appliancesViewModel?.toggleAppliance(appliance)
-    }
-    
-    // MARK: - Data Loading
-    private func loadFixedMockData() {
-        self.currentUsage = 2.5
-        self.totalSavings = 114.0
-        self.isPeakTariff = true
-        
-        self.activeRecommendation = Recommendation(
-            applianceName: "Washing Machine",
-            suggestedTime: "11:00 PM",
-            savingsAmount: 22.0,
-            reason: "Shift for off-peak rates"
-        )
-        
-        let fixedPattern: [Double] = [0.3, 0.3, 0.3, 0.3, 0.4, 0.6, 1.8, 2.5, 2.2, 1.5, 1.2, 1.1, 1.0, 1.1, 1.3, 1.4, 1.6, 2.2, 2.8, 3.2, 3.1, 2.9, 1.5, 0.8]
-        var newData: [UsageData] = []
-        let calendar = Calendar.current
-        let startOfDay = calendar.startOfDay(for: Date())
-        for (hour, usage) in fixedPattern.enumerated() {
-            if let date = calendar.date(byAdding: .hour, value: hour, to: startOfDay) {
-                newData.append(UsageData(hour: date, usage: usage))
-            }
-        }
-        self.usageData = newData
     }
 }

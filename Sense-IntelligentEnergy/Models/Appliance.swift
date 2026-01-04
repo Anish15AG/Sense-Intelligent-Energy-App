@@ -26,22 +26,32 @@ enum ApplianceType: String, CaseIterable, Codable {
         case .smartLights: return "lightbulb.fill"
         }
     }
+    
+    // The "Average" Power Consumption (in kW)
+    var typicalPower: Double {
+        switch self {
+        case .airConditioner: return 1.50
+        case .waterGeyser: return 2.00
+        case .washingMachine: return 0.50
+        case .refrigerator: return 0.15
+        case .smartTV: return 0.10
+        case .smartLights: return 0.01
+        }
+    }
 }
 
-// MARK: - Appliance Details
+// MARK: - Appliance Details (Codable Implementation)
 enum ApplianceDetails: Codable {
     case ac(temperature: Int, schedule: String)
     case washingMachine(schedule: String)
     case geyser(timerMinutes: Int)
     case smartLights(brightness: Double)
     
-    // Define keys for JSON encoding
     enum Keys: String, CodingKey {
         case type
         case temperature, schedule, timerMinutes, brightness
     }
     
-    // Manual Encoding
     func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: Keys.self)
         switch self {
@@ -61,7 +71,6 @@ enum ApplianceDetails: Codable {
         }
     }
     
-    // Manual Decoding
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: Keys.self)
         let type = try container.decode(String.self, forKey: .type)
@@ -81,7 +90,6 @@ enum ApplianceDetails: Codable {
             let brightness = try container.decode(Double.self, forKey: .brightness)
             self = .smartLights(brightness: brightness)
         default:
-            // Fallback for unknown types to prevent crash
             self = .ac(temperature: 24, schedule: "Auto")
         }
     }
