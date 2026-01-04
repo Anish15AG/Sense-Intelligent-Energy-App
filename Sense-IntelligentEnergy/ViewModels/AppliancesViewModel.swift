@@ -11,15 +11,88 @@ import Combine
 
 class AppliancesViewModel: ObservableObject {
     @Published var appliances: [Appliance] = [] {
-        didSet {
-            saveDevices() // Auto-save whenever list changes
-        }
+        didSet { saveDevices() }
+    }
+    @Published var rooms: [Room] = [] {
+        didSet { saveRooms() }
     }
     
     private let kDevicesKey = "saved_appliances"
+    private let kRoomsKey = "saved_rooms"
     
     init() {
+        loadRooms()
         loadDevices()
+    }
+    
+    // MARK: - Smart Helpers
+    
+    func suggestCategory(for roomName: String) -> RoomCategory {
+        let lower = roomName.lowercased()
+        if lower.contains("bed") || lower.contains("sleep") { return .bedroom }
+        if lower.contains("kitchen") || lower.contains("cook") || lower.contains("dining") { return .kitchen }
+        if lower.contains("bath") || lower.contains("wash") { return .bathroom }
+        if lower.contains("work") || lower.contains("office") || lower.contains("study") { return .office }
+        if lower.contains("garden") || lower.contains("patio") { return .outdoor }
+        if lower.contains("living") || lower.contains("hall") || lower.contains("tv") { return .livingRoom }
+        return .other
+    }
+    
+    func getRoomName(for id: UUID) -> String {
+        return rooms.first(where: { $0.id == id })?.name ?? "Unknown Room"
+    }
+    
+    // MARK: - Actions
+    
+    func addRoom(name: String, category: RoomCategory) -> Room {
+        let newRoom = Room(name: name, category: category)
+        withAnimation {
+            rooms.append(newRoom)
+        }
+        return newRoom
+    }
+    
+    func addDevice(type: ApplianceType, name: String, roomId: UUID, completion: @escaping () -> Void) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+            let newAppliance = Appliance(
+                name: name,
+                type: type,
+                roomId: roomId,
+                isOn: false,
+                details: self.defaultDetails(for: type)
+            )
+            
+            withAnimation {
+                self.appliances.append(newAppliance)
+            }
+            HapticManager.shared.notification(type: .success)
+            completion()
+        }
+    }
+    
+    func toggleAppliance(_ appliance: Appliance) {
+        HapticManager.shared.impact(style: .medium)
+        if let index = appliances.firstIndex(where: { $0.id == appliance.id }) {
+            appliances[index].isOn.toggle()
+            appliances[index].usageCount += 1
+        }
+    }
+    
+    func deleteAppliance(_ appliance: Appliance) {
+        if let index = appliances.firstIndex(where: { $0.id == appliance.id }) {
+            withAnimation {
+                appliances.remove(at: index)
+            }
+            HapticManager.shared.notification(type: .warning)
+        }
+    }
+    
+    func deleteRoom(_ room: Room) {
+        withAnimation {
+            appliances.removeAll { $0.roomId == room.id }
+            rooms.removeAll { $0.id == room.id }
+        }
+        HapticManager.shared.notification(type: .warning)
     }
     
     // MARK: - Persistence
@@ -34,45 +107,19 @@ class AppliancesViewModel: ObservableObject {
         if let data = UserDefaults.standard.data(forKey: kDevicesKey),
            let decoded = try? JSONDecoder().decode([Appliance].self, from: data) {
             self.appliances = decoded
-        } else {
-            self.appliances = [] // Start empty if no data
         }
     }
     
-    // MARK: - Actions
-    
-    func toggleAppliance(_ appliance: Appliance) {
-        HapticManager.shared.impact(style: .medium)
-        if let index = appliances.firstIndex(where: { $0.id == appliance.id }) {
-            appliances[index].isOn.toggle()
-            appliances[index].usageCount += 1
-            // Save handled by didSet
+    private func saveRooms() {
+        if let encoded = try? JSONEncoder().encode(rooms) {
+            UserDefaults.standard.set(encoded, forKey: kRoomsKey)
         }
     }
     
-    func addDevice(type: ApplianceType, name: String, completion: @escaping () -> Void) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-            let newAppliance = Appliance(
-                name: name,
-                type: type,
-                isOn: false,
-                details: self.defaultDetails(for: type)
-            )
-            
-            withAnimation {
-                self.appliances.append(newAppliance)
-            }
-            HapticManager.shared.notification(type: .success)
-            completion()
-        }
-    }
-    
-    func deleteAppliance(_ appliance: Appliance) {
-        if let index = appliances.firstIndex(where: { $0.id == appliance.id }) {
-            withAnimation {
-                appliances.remove(at: index)
-            }
-            HapticManager.shared.notification(type: .warning)
+    private func loadRooms() {
+        if let data = UserDefaults.standard.data(forKey: kRoomsKey),
+           let decoded = try? JSONDecoder().decode([Room].self, from: data) {
+            self.rooms = decoded
         }
     }
     

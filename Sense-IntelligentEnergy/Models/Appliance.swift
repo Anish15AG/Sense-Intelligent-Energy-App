@@ -8,6 +8,44 @@
 import Foundation
 import SwiftUI
 
+enum RoomCategory: String, CaseIterable, Codable {
+    case livingRoom = "Living Room"
+    case bedroom = "Bedroom"
+    case kitchen = "Kitchen"
+    case bathroom = "Bathroom"
+    case office = "Office"
+    case outdoor = "Outdoor"
+    case dining = "Dining"
+    case other = "General"
+    
+    var icon: String {
+        switch self {
+        case .livingRoom: return "sofa.fill"
+        case .bedroom: return "bed.double.fill"
+        case .kitchen: return "cooktop.fill"
+        case .bathroom: return "bathtub.fill"
+        case .office: return "desktopcomputer"
+        case .outdoor: return "tree.fill"
+        case .dining: return "table.furniture.fill"
+        case .other: return "house.fill"
+        }
+    }
+}
+
+// Room Object
+struct Room: Identifiable, Codable, Hashable {
+    let id: UUID
+    var name: String
+    var category: RoomCategory
+    
+    init(id: UUID = UUID(), name: String, category: RoomCategory) {
+        self.id = id
+        self.name = name
+        self.category = category
+    }
+}
+
+// Appliance Types
 enum ApplianceType: String, CaseIterable, Codable {
     case airConditioner = "AC"
     case washingMachine = "Washing Machine"
@@ -27,7 +65,6 @@ enum ApplianceType: String, CaseIterable, Codable {
         }
     }
     
-    // The "Average" Power Consumption (in kW)
     var typicalPower: Double {
         switch self {
         case .airConditioner: return 1.50
@@ -40,7 +77,7 @@ enum ApplianceType: String, CaseIterable, Codable {
     }
 }
 
-// MARK: - Appliance Details (Codable Implementation)
+// 4. Appliance Details
 enum ApplianceDetails: Codable {
     case ac(temperature: Int, schedule: String)
     case washingMachine(schedule: String)
@@ -99,14 +136,16 @@ struct Appliance: Identifiable, Codable {
     let id: UUID
     var name: String
     var type: ApplianceType
+    var roomId: UUID
     var isOn: Bool
     var details: ApplianceDetails
     var usageCount: Int = 0
     
-    init(id: UUID = UUID(), name: String, type: ApplianceType, isOn: Bool, details: ApplianceDetails, usageCount: Int = 0) {
+    init(id: UUID = UUID(), name: String, type: ApplianceType, roomId: UUID, isOn: Bool, details: ApplianceDetails, usageCount: Int = 0) {
         self.id = id
         self.name = name
         self.type = type
+        self.roomId = roomId
         self.isOn = isOn
         self.details = details
         self.usageCount = usageCount
