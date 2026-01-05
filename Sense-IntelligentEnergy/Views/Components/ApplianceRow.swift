@@ -56,17 +56,33 @@ struct ApplianceRow: View {
         switch appliance.details {
         case .ac(let temperature, let schedule):
             return "\(temperature)°C • \(schedule)"
+            
         case .washingMachine(let schedule):
             return schedule
+            
         case .geyser(let timerMinutes):
             return "\(timerMinutes) min timer"
+            
         case .smartLights(let brightness):
             return "Brightness: \(Int(brightness * 100))%"
+            
+        // NEW CASES IMPLEMENTED
+        case .fan(let speed):
+            return "Speed: \(speed)"
+            
+        case .thermostat(let targetTemp):
+            return "Target: \(targetTemp)°C"
+            
+        case .battery(let level, let status):
+            return "\(status) • \(level)% Battery"
+            
+        case .simple(let status):
+            return status
         }
     }
 }
 
-// MARK: - Previews (Fixed)
+// MARK: - Previews (Updated)
 struct ApplianceRow_Previews: PreviewProvider {
     static var previews: some View {
         VStack {
@@ -74,7 +90,7 @@ struct ApplianceRow_Previews: PreviewProvider {
                 appliance: Appliance(
                     name: "Air Conditioner",
                     type: .airConditioner,
-                    roomId: UUID(), // FIX: Added Dummy Room ID
+                    roomId: UUID(),
                     isOn: true,
                     details: .ac(temperature: 24, schedule: "Mon–Fri, 8–10 PM")
                 ),
@@ -83,22 +99,22 @@ struct ApplianceRow_Previews: PreviewProvider {
             
             ApplianceRow(
                 appliance: Appliance(
-                    name: "Bedroom Light",
-                    type: .smartLights,
-                    roomId: UUID(), // FIX: Added Dummy Room ID
+                    name: "Living Room Fan",
+                    type: .ceilingFan,
+                    roomId: UUID(),
                     isOn: true,
-                    details: .smartLights(brightness: 0.8)
+                    details: .fan(speed: 3)
                 ),
                 onToggle: {}
             )
             
             ApplianceRow(
                 appliance: Appliance(
-                    name: "Washing Machine",
-                    type: .washingMachine,
-                    roomId: UUID(), // FIX: Added Dummy Room ID
-                    isOn: false,
-                    details: .washingMachine(schedule: "Today, 11:00 PM")
+                    name: "Front Door",
+                    type: .smartLock,
+                    roomId: UUID(),
+                    isOn: true,
+                    details: .battery(level: 85, status: "Locked")
                 ),
                 onToggle: {}
             )

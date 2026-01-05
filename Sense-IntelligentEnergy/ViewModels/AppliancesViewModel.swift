@@ -33,7 +33,7 @@ class AppliancesViewModel: ObservableObject {
         if lower.contains("kitchen") || lower.contains("cook") || lower.contains("dining") { return .kitchen }
         if lower.contains("bath") || lower.contains("wash") { return .bathroom }
         if lower.contains("work") || lower.contains("office") || lower.contains("study") { return .office }
-        if lower.contains("garden") || lower.contains("patio") { return .outdoor }
+        if lower.contains("garden") || lower.contains("patio") || lower.contains("garage") { return .outdoor }
         if lower.contains("living") || lower.contains("hall") || lower.contains("tv") { return .livingRoom }
         return .other
     }
@@ -42,13 +42,11 @@ class AppliancesViewModel: ObservableObject {
         return rooms.first(where: { $0.id == id })?.name ?? "Unknown Room"
     }
     
-    // MARK: - Actions
+    // MARK: - Actions (CRUD)
     
     func addRoom(name: String, category: RoomCategory) -> Room {
         let newRoom = Room(name: name, category: category)
-        withAnimation {
-            rooms.append(newRoom)
-        }
+        withAnimation { rooms.append(newRoom) }
         return newRoom
     }
     
@@ -61,10 +59,7 @@ class AppliancesViewModel: ObservableObject {
                 isOn: false,
                 details: self.defaultDetails(for: type)
             )
-            
-            withAnimation {
-                self.appliances.append(newAppliance)
-            }
+            withAnimation { self.appliances.append(newAppliance) }
             HapticManager.shared.notification(type: .success)
             completion()
         }
@@ -80,9 +75,7 @@ class AppliancesViewModel: ObservableObject {
     
     func deleteAppliance(_ appliance: Appliance) {
         if let index = appliances.firstIndex(where: { $0.id == appliance.id }) {
-            withAnimation {
-                appliances.remove(at: index)
-            }
+            withAnimation { appliances.remove(at: index) }
             HapticManager.shared.notification(type: .warning)
         }
     }
@@ -123,16 +116,29 @@ class AppliancesViewModel: ObservableObject {
         }
     }
     
-    // MARK: - Helpers
+    // MARK: - Appearance & Defaults
     
     func color(for type: ApplianceType) -> Color {
         switch type {
+        // High Power (Warm Colors)
         case .airConditioner: return .cyan
         case .waterGeyser: return .orange
+        case .evCharger: return .green
+            
+        // Medium Power (Cool Colors)
         case .washingMachine: return .blue
         case .refrigerator: return .indigo
         case .smartTV: return .purple
+        case .desktop: return .blue
+            
+        // Low Power / Accessories (Neutral/Soft Colors)
+        case .ceilingFan: return .teal
         case .smartLights: return .yellow
+        case .smartLock: return .gray
+        case .securityCamera: return .red
+        case .wifiHub: return .secondary
+        case .robotVacuum: return .mint
+        case .thermostat: return .orange
         }
     }
     
@@ -142,7 +148,15 @@ class AppliancesViewModel: ObservableObject {
         case .washingMachine: return .washingMachine(schedule: "None")
         case .waterGeyser: return .geyser(timerMinutes: 20)
         case .smartLights: return .smartLights(brightness: 0.8)
-        default: return .ac(temperature: 24, schedule: "None")
+        
+        // New Defaults
+        case .ceilingFan: return .fan(speed: 3)
+        case .thermostat: return .thermostat(targetTemp: 22)
+        case .robotVacuum: return .battery(level: 100, status: "Docked")
+        case .smartLock: return .battery(level: 90, status: "Locked")
+        case .evCharger: return .simple(status: "Ready")
+        case .securityCamera, .wifiHub, .desktop, .smartTV, .refrigerator:
+            return .simple(status: "Active")
         }
     }
 }

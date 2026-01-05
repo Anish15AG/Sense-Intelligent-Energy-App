@@ -15,6 +15,8 @@ struct ApplianceDetailView: View {
     
     @State private var tempValue: Double = 24
     @State private var brightnessValue: Double = 0.8
+    @State private var fanSpeed: Double = 3
+    @State private var thermostatTarget: Double = 22
     
     // Alert State
     @State private var showDeleteConfirmation = false
@@ -48,11 +50,16 @@ struct ApplianceDetailView: View {
                 
                 // Section 2: Specific Controls
                 Section(header: Text("Controls")) {
-                    if appliance.type == .airConditioner {
+                    switch appliance.type {
+                    case .airConditioner:
                         acControls
-                    } else if appliance.type == .smartLights {
+                    case .smartLights:
                         lightControls
-                    } else {
+                    case .ceilingFan:
+                        fanControls
+                    case .thermostat:
+                        thermostatControls
+                    default:
                         genericControls
                     }
                 }
@@ -92,6 +99,10 @@ struct ApplianceDetailView: View {
                 tempValue = Double(temp)
             case .smartLights(let brightness):
                 brightnessValue = brightness
+            case .fan(let speed):
+                fanSpeed = Double(speed)
+            case .thermostat(let target):
+                thermostatTarget = Double(target)
             default: break
             }
         }
@@ -152,8 +163,52 @@ struct ApplianceDetailView: View {
         .padding(.vertical, 8)
     }
     
+    private var fanControls: some View {
+        VStack(spacing: 16) {
+            HStack {
+                Text("Fan Speed")
+                Spacer()
+                Text("Level \(Int(fanSpeed))")
+                    .fontWeight(.bold)
+                    .foregroundStyle(.secondary)
+            }
+            
+            Slider(value: $fanSpeed, in: 1...5, step: 1)
+                .tint(.teal)
+                .onChange(of: fanSpeed) { _, newValue in
+                    appliance.details = .fan(speed: Int(newValue))
+                }
+            
+            HStack {
+                Text("Low").font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                Text("High").font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .padding(.vertical, 8)
+    }
+    
+    private var thermostatControls: some View {
+        VStack(spacing: 16) {
+            HStack {
+                Text("Target Temp")
+                Spacer()
+                Text("\(Int(thermostatTarget))°C")
+                    .fontWeight(.bold)
+            }
+            
+            Stepper(value: $thermostatTarget, in: 10...30) {
+                Text("Adjust Temperature")
+            }
+            .onChange(of: thermostatTarget) { _, newValue in
+                appliance.details = .thermostat(targetTemp: Int(newValue))
+            }
+        }
+        .padding(.vertical, 8)
+    }
+    
     private var genericControls: some View {
-        Text("No advanced settings available.")
+        Text("No advanced settings available for this device type.")
             .foregroundStyle(.secondary)
             .padding(.vertical, 8)
     }
@@ -166,6 +221,16 @@ struct ApplianceDetailView: View {
         case .refrigerator: return .indigo
         case .smartTV: return .purple
         case .smartLights: return .yellow
+            
+        // NEW CASES (Fixes "Switch must be exhaustive")
+        case .evCharger: return .green
+        case .ceilingFan: return .teal
+        case .robotVacuum: return .mint
+        case .desktop: return .blue
+        case .smartLock: return .gray
+        case .securityCamera: return .red
+        case .wifiHub: return .secondary
+        case .thermostat: return .orange
         }
     }
 }

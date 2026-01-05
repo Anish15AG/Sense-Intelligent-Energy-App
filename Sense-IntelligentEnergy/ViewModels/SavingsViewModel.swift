@@ -2,7 +2,7 @@
 //  SavingsViewModel.swift
 //  Sense-IntelligentEnergy
 //
-//  Created by Kiro on 06/12/25.
+//  Created by Anish on 06/12/25.
 //
 
 import Foundation
@@ -13,9 +13,17 @@ class SavingsViewModel: ObservableObject {
     // MARK: Published Properties
     @Published var savingsData: SavingsData
     
+    // Dependency (Optional for now, kept structure but not using Engine)
+    private var appliancesViewModel: AppliancesViewModel?
+    private var cancellables = Set<AnyCancellable>()
+    
     // MARK: Initialization
-    init() {
+    init(appliancesViewModel: AppliancesViewModel? = nil) {
         self.savingsData = SavingsViewModel.loadFixedData()
+        
+        if let vm = appliancesViewModel {
+            self.appliancesViewModel = vm
+        }
     }
     
     // MARK: Logic
@@ -28,6 +36,16 @@ class SavingsViewModel: ObservableObject {
         case .refrigerator: return .indigo
         case .smartTV: return .purple
         case .smartLights: return .yellow
+            
+        // NEW CASES (Fixes "Switch must be exhaustive")
+        case .evCharger: return .green
+        case .ceilingFan: return .teal
+        case .robotVacuum: return .mint
+        case .desktop: return .blue
+        case .smartLock: return .gray
+        case .securityCamera: return .red
+        case .wifiHub: return .secondary
+        case .thermostat: return .orange
         }
     }
     
