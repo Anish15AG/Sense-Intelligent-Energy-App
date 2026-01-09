@@ -259,8 +259,9 @@ struct DashboardView: View {
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 16) {
                 ForEach(viewModel.quickAccessAppliances) { appliance in
                     Button(action: {
-                        withAnimation {
-                            selectedTab = 1 // Navigates to Appliances Tab
+                        withAnimation(.spring(response: 0.3)) {
+                            viewModel.toggleAppliance(appliance)
+//                            selectedTab = 1 // Navigates to Appliances Tab
                         }
                     }) {
                         VStack(spacing: 8) {
@@ -278,6 +279,7 @@ struct DashboardView: View {
                                 .font(.caption)
                                 .fontWeight(.medium)
                                 .foregroundStyle(.primary)
+                                .lineLimit(1)
                         }
                     }
                 }

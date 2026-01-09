@@ -16,7 +16,7 @@ struct ApplianceRow: View {
             // Icon
             Image(systemName: appliance.type.icon)
                 .font(.title2)
-                .foregroundColor(Color("Primary"))
+                .foregroundColor(Color.green) // Updated to match brand
                 .frame(width: 40, height: 40)
             
             // Name and details
@@ -36,12 +36,12 @@ struct ApplianceRow: View {
             Toggle("", isOn: Binding(
                 get: { appliance.isOn },
                 set: { _ in
-                    HapticManager.shared.impact()
+                    HapticManager.shared.impact(style: .light)
                     onToggle()
                 }
             ))
             .labelsHidden()
-            .tint(Color("Primary"))
+            .tint(Color.green)
             
             // Chevron
             Image(systemName: "chevron.right")
@@ -51,19 +51,38 @@ struct ApplianceRow: View {
         .padding(.vertical, 8)
     }
     
+    // Logic to display relevant details based on device type
     private var detailText: String {
         switch appliance.details {
         case .ac(let temperature, let schedule):
             return "\(temperature)°C • \(schedule)"
+            
         case .washingMachine(let schedule):
             return schedule
+            
         case .geyser(let timerMinutes):
             return "\(timerMinutes) min timer"
+            
+        case .smartLights(let brightness):
+            return "Brightness: \(Int(brightness * 100))%"
+            
+        // NEW CASES IMPLEMENTED
+        case .fan(let speed):
+            return "Speed: \(speed)"
+            
+        case .thermostat(let targetTemp):
+            return "Target: \(targetTemp)°C"
+            
+        case .battery(let level, let status):
+            return "\(status) • \(level)% Battery"
+            
+        case .simple(let status):
+            return status
         }
     }
 }
 
-// Preview
+// MARK: - Previews (Updated)
 struct ApplianceRow_Previews: PreviewProvider {
     static var previews: some View {
         VStack {
@@ -71,6 +90,7 @@ struct ApplianceRow_Previews: PreviewProvider {
                 appliance: Appliance(
                     name: "Air Conditioner",
                     type: .airConditioner,
+                    roomId: UUID(),
                     isOn: true,
                     details: .ac(temperature: 24, schedule: "Mon–Fri, 8–10 PM")
                 ),
@@ -79,20 +99,22 @@ struct ApplianceRow_Previews: PreviewProvider {
             
             ApplianceRow(
                 appliance: Appliance(
-                    name: "Washing Machine",
-                    type: .washingMachine,
-                    isOn: false,
-                    details: .washingMachine(schedule: "Today, 11:00 PM")
+                    name: "Living Room Fan",
+                    type: .ceilingFan,
+                    roomId: UUID(),
+                    isOn: true,
+                    details: .fan(speed: 3)
                 ),
                 onToggle: {}
             )
             
             ApplianceRow(
                 appliance: Appliance(
-                    name: "Water Geyser",
-                    type: .waterGeyser,
+                    name: "Front Door",
+                    type: .smartLock,
+                    roomId: UUID(),
                     isOn: true,
-                    details: .geyser(timerMinutes: 30)
+                    details: .battery(level: 85, status: "Locked")
                 ),
                 onToggle: {}
             )

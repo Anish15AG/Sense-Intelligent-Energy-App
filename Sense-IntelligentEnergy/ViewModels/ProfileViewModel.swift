@@ -10,42 +10,49 @@ import Foundation
 import Combine
 
 class ProfileViewModel: ObservableObject {
-    // MARK: - Published Properties
+    @Published var userName: String = ""
+    @Published var userEmail: String = "user@sense.app"
+    @Published var memberSince: String = "Member since 2025"
     
-    @Published var userName: String = "Alex"
+    // Preferences
     @Published var selectedTariff: String = "ToD"
+    @Published var monthlyBudget: String = ""
     @Published var notifyForSavings: Bool = true
     @Published var autoSchedule: Bool = true
+    @Published var hasSolar: Bool = false
     
-    // MARK: - Initialization
+    let appVersion: String = "1.0.2"
+    
+    private let kUserName = "user_name"
+    private let kTariff = "user_tariff"
+    private let kBudget = "user_budget"
+    private let kHasSolar = "user_has_solar"
     
     init() {
-        // Mock data is initialized directly in property declarations
+        loadUserProfile()
     }
     
-    // MARK: - Public Methods
+    func loadUserProfile() {
+        self.userName = UserDefaults.standard.string(forKey: kUserName) ?? "Sense User"
+        self.monthlyBudget = UserDefaults.standard.string(forKey: kBudget) ?? "3000"
+        self.hasSolar = UserDefaults.standard.bool(forKey: kHasSolar)
+        
+        // FIX: Normalize Tariff String
+        let savedTariff = UserDefaults.standard.string(forKey: kTariff) ?? "Peak/Off-Peak"
+        if savedTariff == "Fixed Rate" {
+            self.selectedTariff = "Fixed"
+        } else {
+            self.selectedTariff = "ToD" // Map "Peak/Off-Peak" to "ToD"
+        }
+    }
     
-    /// Updates the selected tariff plan
-    /// - Parameter tariff: The new tariff plan identifier
     func updateTariff(_ tariff: String) {
         selectedTariff = tariff
+        let saveValue = (tariff == "Fixed") ? "Fixed Rate" : "Peak/Off-Peak"
+        UserDefaults.standard.set(saveValue, forKey: kTariff)
     }
     
-    /// Toggles the notifications preference
-    func toggleNotifications() {
-        notifyForSavings.toggle()
-    }
-    
-    /// Toggles the auto-schedule preference
-    func toggleAutoSchedule() {
-        autoSchedule.toggle()
-    }
-    
-    /// Shows help information about DTOE functionality
-    /// Placeholder for future implementation
-    func showHelp() {
-        // TODO: Implement help screen navigation or modal presentation
-        // This will be implemented when the help view is created
-        print("Help requested - DTOE explanation")
+    func signOut() {
+        UserDefaults.standard.set(false, forKey: "hasCompletedOnboarding")
     }
 }
