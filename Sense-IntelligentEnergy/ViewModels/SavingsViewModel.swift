@@ -10,9 +10,11 @@ import Combine
 import SwiftUI
 
 enum TimeRange: String, CaseIterable, Identifiable {
-    case week = "This Week"
-    case month = "This Month"
-    case year = "This Year"
+    case week = "1W"
+    case month = "1M"
+    case threeMonths = "3M"
+    case sixMonths = "6M"
+    case year = "1Y"
     
     var id: String { rawValue }
 }
@@ -22,38 +24,43 @@ class SavingsViewModel: ObservableObject {
     @Published var savingsData: SavingsData
     @Published var selectedTimeRange: TimeRange = .month
     @Published var lastUpdated: Date = Date()
+    @Published var isRefreshing: Bool = false
+    @Published var comparisonText: String = "₹0 vs last period"
     
-    // Dependency
     private var appliancesViewModel: AppliancesViewModel?
-    private var cancellables = Set<AnyCancellable>()
     
     // MARK: Initialization
     init(appliancesViewModel: AppliancesViewModel? = nil) {
-        // Load initial data
-        self.savingsData = SavingsViewModel.loadFixedData(for: .month)
-        
-        if let vm = appliancesViewModel {
-            self.appliancesViewModel = vm
-        }
+        self.savingsData = SavingsViewModel.loadFixedData(for: .month).data
+        self.comparisonText = SavingsViewModel.loadFixedData(for: .month).comparison
+        self.appliancesViewModel = appliancesViewModel
     }
     
     // MARK: - Actions
     
     func changeTimeRange(to range: TimeRange) {
         selectedTimeRange = range
-        // Simulate a "Refresh"
         withAnimation {
-            self.savingsData = SavingsViewModel.loadFixedData(for: range)
-            self.lastUpdated = Date()
+            let result = SavingsViewModel.loadFixedData(for: range)
+            self.savingsData = result.data
+            self.comparisonText = result.comparison
         }
     }
     
-    func refreshData() {
-        lastUpdated = Date()
+    func refreshData() async {
+        DispatchQueue.main.async { self.isRefreshing = true }
+        try? await Task.sleep(nanoseconds: 1_000_000_000)
+        
+        DispatchQueue.main.async {
+            self.lastUpdated = Date()
+            let result = SavingsViewModel.loadFixedData(for: self.selectedTimeRange)
+            self.savingsData = result.data
+            self.comparisonText = result.comparison
+            self.isRefreshing = false
+        }
     }
     
     // MARK: - Helpers
-    
     func color(for type: ApplianceType) -> Color {
         switch type {
         case .airConditioner: return .cyan
@@ -79,51 +86,75 @@ class SavingsViewModel: ObservableObject {
     }
     
     // MARK: - Dynamic Mock Data Generator
-    private static func loadFixedData(for range: TimeRange) -> SavingsData {
+    private static func loadFixedData(for range: TimeRange) -> (data: SavingsData, comparison: String) {
         let trend: [DailySavings]
         let total: Double
+        let comparison: String
         
         switch range {
         case .week:
             total = 45.50
+            comparison = "+₹12.50 vs last week"
             trend = [
-                DailySavings(day: "Mon", amount: 15.50),
-                DailySavings(day: "Tue", amount: 12.00),
-                DailySavings(day: "Wed", amount: 18.00)
+                DailySavings(day: "Mon", amount: 12.0),
+                DailySavings(day: "Tue", amount: 8.5),
+                DailySavings(day: "Wed", amount: 15.0),
+                DailySavings(day: "Thu", amount: 4.0),
+                DailySavings(day: "Fri", amount: 6.0)
             ]
         case .month:
             total = 159.35
+            comparison = "+₹32.00 vs last month"
             trend = [
-                DailySavings(day: "Week 1", amount: 35.50),
-                DailySavings(day: "Week 2", amount: 42.00),
-                DailySavings(day: "Week 3", amount: 38.25),
-                DailySavings(day: "Week 4", amount: 43.60)
+                DailySavings(day: "W1", amount: 35.5),
+                DailySavings(day: "W2", amount: 42.0),
+                DailySavings(day: "W3", amount: 38.2),
+                DailySavings(day: "W4", amount: 43.6)
+            ]
+        case .threeMonths:
+            total = 480.00
+            comparison = "+₹110 vs last quarter"
+            trend = [
+                DailySavings(day: "Nov", amount: 140),
+                DailySavings(day: "Dec", amount: 160),
+                DailySavings(day: "Jan", amount: 180)
+            ]
+        case .sixMonths:
+            total = 920.00
+            comparison = "+₹205 vs previous 6m"
+            trend = [
+                DailySavings(day: "Aug", amount: 130),
+                DailySavings(day: "Sep", amount: 145),
+                DailySavings(day: "Oct", amount: 140),
+                DailySavings(day: "Nov", amount: 160),
+                DailySavings(day: "Dec", amount: 175),
+                DailySavings(day: "Jan", amount: 170)
             ]
         case .year:
             total = 1850.00
+            comparison = "+₹450 vs last year"
             trend = [
-                DailySavings(day: "Jan", amount: 120),
-                DailySavings(day: "Feb", amount: 135),
-                DailySavings(day: "Mar", amount: 150),
-                DailySavings(day: "Apr", amount: 140),
-                DailySavings(day: "May", amount: 160),
-                DailySavings(day: "Jun", amount: 180)
+                DailySavings(day: "Q1", amount: 400),
+                DailySavings(day: "Q2", amount: 450),
+                DailySavings(day: "Q3", amount: 500),
+                DailySavings(day: "Q4", amount: 500)
             ]
         }
         
-        // Static breakdown for now
         let breakdown: [ApplianceType: Double] = [
-            .airConditioner: total * 0.6,
+            .airConditioner: total * 0.55,
             .washingMachine: total * 0.15,
             .waterGeyser: total * 0.1,
-            .refrigerator: total * 0.15,
+            .refrigerator: total * 0.2,
         ]
         
-        return SavingsData(
+        let data = SavingsData(
             totalSavings: total,
             breakdown: breakdown,
             weeklyTrend: trend,
             co2Avoided: total * 0.12
         )
+        
+        return (data, comparison)
     }
 }
