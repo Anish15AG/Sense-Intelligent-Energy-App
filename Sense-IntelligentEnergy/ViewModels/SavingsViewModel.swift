@@ -9,24 +9,50 @@ import Foundation
 import Combine
 import SwiftUI
 
+enum TimeRange: String, CaseIterable, Identifiable {
+    case week = "This Week"
+    case month = "This Month"
+    case year = "This Year"
+    
+    var id: String { rawValue }
+}
+
 class SavingsViewModel: ObservableObject {
     // MARK: Published Properties
     @Published var savingsData: SavingsData
+    @Published var selectedTimeRange: TimeRange = .month
+    @Published var lastUpdated: Date = Date()
     
-    // Dependency (Optional for now, kept structure but not using Engine)
+    // Dependency
     private var appliancesViewModel: AppliancesViewModel?
     private var cancellables = Set<AnyCancellable>()
     
     // MARK: Initialization
     init(appliancesViewModel: AppliancesViewModel? = nil) {
-        self.savingsData = SavingsViewModel.loadFixedData()
+        // Load initial data
+        self.savingsData = SavingsViewModel.loadFixedData(for: .month)
         
         if let vm = appliancesViewModel {
             self.appliancesViewModel = vm
         }
     }
     
-    // MARK: Logic
+    // MARK: - Actions
+    
+    func changeTimeRange(to range: TimeRange) {
+        selectedTimeRange = range
+        // Simulate a "Refresh"
+        withAnimation {
+            self.savingsData = SavingsViewModel.loadFixedData(for: range)
+            self.lastUpdated = Date()
+        }
+    }
+    
+    func refreshData() {
+        lastUpdated = Date()
+    }
+    
+    // MARK: - Helpers
     
     func color(for type: ApplianceType) -> Color {
         switch type {
@@ -36,8 +62,6 @@ class SavingsViewModel: ObservableObject {
         case .refrigerator: return .indigo
         case .smartTV: return .purple
         case .smartLights: return .yellow
-            
-        // NEW CASES (Fixes "Switch must be exhaustive")
         case .evCharger: return .green
         case .ceilingFan: return .teal
         case .robotVacuum: return .mint
@@ -54,30 +78,52 @@ class SavingsViewModel: ObservableObject {
         return amount / savingsData.totalSavings
     }
     
-    // MARK: Mock Data
-    private static func loadFixedData() -> SavingsData {
-        let trend = [
-            DailySavings(day: "Mon", amount: 15.50),
-            DailySavings(day: "Tue", amount: 12.00),
-            DailySavings(day: "Wed", amount: 18.25),
-            DailySavings(day: "Thu", amount: 14.00),
-            DailySavings(day: "Fri", amount: 22.50),
-            DailySavings(day: "Sat", amount: 35.75),
-            DailySavings(day: "Sun", amount: 42.10)
-        ]
+    // MARK: - Dynamic Mock Data Generator
+    private static func loadFixedData(for range: TimeRange) -> SavingsData {
+        let trend: [DailySavings]
+        let total: Double
         
+        switch range {
+        case .week:
+            total = 45.50
+            trend = [
+                DailySavings(day: "Mon", amount: 15.50),
+                DailySavings(day: "Tue", amount: 12.00),
+                DailySavings(day: "Wed", amount: 18.00)
+            ]
+        case .month:
+            total = 159.35
+            trend = [
+                DailySavings(day: "Week 1", amount: 35.50),
+                DailySavings(day: "Week 2", amount: 42.00),
+                DailySavings(day: "Week 3", amount: 38.25),
+                DailySavings(day: "Week 4", amount: 43.60)
+            ]
+        case .year:
+            total = 1850.00
+            trend = [
+                DailySavings(day: "Jan", amount: 120),
+                DailySavings(day: "Feb", amount: 135),
+                DailySavings(day: "Mar", amount: 150),
+                DailySavings(day: "Apr", amount: 140),
+                DailySavings(day: "May", amount: 160),
+                DailySavings(day: "Jun", amount: 180)
+            ]
+        }
+        
+        // Static breakdown for now
         let breakdown: [ApplianceType: Double] = [
-            .airConditioner: 85.20,
-            .washingMachine: 12.00,
-            .waterGeyser: 10.75,
-            .refrigerator: 25.50,
+            .airConditioner: total * 0.6,
+            .washingMachine: total * 0.15,
+            .waterGeyser: total * 0.1,
+            .refrigerator: total * 0.15,
         ]
         
         return SavingsData(
-            totalSavings: 159.35,
+            totalSavings: total,
             breakdown: breakdown,
             weeklyTrend: trend,
-            co2Avoided: 12.5 //kg
+            co2Avoided: total * 0.12
         )
     }
 }
